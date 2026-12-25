@@ -291,7 +291,7 @@ struct LinuxDesktopView: View {
                             .font(AstralTheme.headline(14.5))
                             .foregroundStyle(AstralTheme.textPrimary)
                         Text(runnerExpanded ? desktop.editorFileName : L("sandbox.workspace.quickRunHint", "Files"))
-                            .font(AstralTheme.caption(12))
+                            .font(AstralTheme.body(12))
                             .foregroundStyle(AstralTheme.textSecondary)
                             .lineLimit(1)
                     }
@@ -394,7 +394,7 @@ struct LinuxDesktopView: View {
                                 desktop.editorOutput = ""
                             } label: {
                                 Text(L("sandbox.workspace.clearOutput", "Files"))
-                                    .font(AstralTheme.caption(11))
+                                    .font(AstralTheme.body(11))
                                     .foregroundStyle(AstralTheme.textSecondary)
                             }
                             .buttonStyle(.plain)
@@ -432,7 +432,7 @@ struct LinuxDesktopView: View {
 
                 if copiedToast {
                     Text(L("sandbox.workspace.copied", "Files"))
-                        .font(AstralTheme.caption(11.5).weight(.medium))
+                        .font(AstralTheme.body(11.5).weight(.medium))
                         .foregroundStyle(AstralTheme.orbGreen)
                         .transition(.opacity)
                 }
@@ -522,7 +522,7 @@ struct LinuxDesktopView: View {
                     }
                 } label: {
                     Text(L("sandbox.workspace.openRunner", "Files"))
-                        .font(AstralTheme.caption(11.5).weight(.semibold))
+                        .font(AstralTheme.body(11.5).weight(.semibold))
                         .foregroundStyle(AstralTheme.accent)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -563,7 +563,7 @@ struct LinuxDesktopView: View {
                         .tint(AstralTheme.orbGreen)
                 } else {
                     Text(isoManager.statusText)
-                        .font(AstralTheme.caption(11.5))
+                        .font(AstralTheme.body(11.5))
                         .foregroundStyle(AstralTheme.textSecondary)
                         .lineLimit(1)
                 }
@@ -629,9 +629,7 @@ struct LinuxDesktopView: View {
                 cmd = "python3 \(name)"
             }
             let result = await shell.run(cmd)
-            let combined = [result.stdout, result.stderr]
-                .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-                .joined(separator: "\n")
+            let combined = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
             desktop.editorOutput = combined.isEmpty ? "(exit \(result.exitCode))" : combined
             workspace.refresh()
             NotificationCenter.default.post(name: .sandboxDidChange, object: nil)

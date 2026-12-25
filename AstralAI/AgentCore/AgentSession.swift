@@ -602,15 +602,9 @@ final class AgentSession: ObservableObject, Identifiable {
         for i in 1..<cutoff {
             if messages[i].role == .tool, messages[i].content.count > 1_200 {
                 let head = String(messages[i].content.prefix(900))
-                messages[i] = ChatMessage(
-                    id: messages[i].id,
-                    role: .tool,
-                    content: head + "\n… [earlier tool output compacted]",
-                    toolCallId: messages[i].toolCallId,
-                    name: messages[i].name,
-                    images: messages[i].images,
-                    videos: messages[i].videos,
-                    timestamp: messages[i].timestamp)
+                var compacted = messages[i]
+                compacted.content = head + "\n… [earlier tool output compacted]"
+                messages[i] = compacted
             }
         }
     }
