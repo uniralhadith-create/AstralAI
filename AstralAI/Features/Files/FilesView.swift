@@ -191,6 +191,9 @@ struct FilesView: View {
         }
         .sheet(item: $previewTarget) { target in
             FilePreviewView(file: target.file, url: target.url)
+                .environmentObject(language)
+                .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
         .fileImporter(
             isPresented: $importingFile,
@@ -237,12 +240,16 @@ struct FilesView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: AstralTheme.Spacings.s) {
+        HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                SectionHeader(icon: "folder", "files.title", table: "Files")
+                Text(L("files.title", "Files"))
+                    .font(AstralTheme.headline(16))
+                    .foregroundStyle(AstralTheme.textPrimary)
+                    .lineLimit(1)
                 Text(String(format: L("files.count", "Files"), env.workspace.files.count))
-                    .font(AstralTheme.body(11))
+                    .font(AstralTheme.body(11.5))
                     .foregroundStyle(AstralTheme.moonDust)
+                    .lineLimit(1)
             }
 
             Spacer(minLength: 8)
@@ -267,9 +274,11 @@ struct FilesView: View {
                 size: 15,
                 strokeWidth: 2.1,
                 color: AstralTheme.textPrimary)
-                .frame(width: 32, height: 32)
+                .frame(width: 34, height: 34)
                 .liquidGlass(in: Circle(), interactive: true)
+                .contentShape(Circle())
         }
+        .buttonStyle(PressableOrbStyle())
         .accessibilityLabel(Text(L("files.newProjectTitle", "Files")))
     }
 
@@ -282,24 +291,28 @@ struct FilesView: View {
                 size: 15,
                 strokeWidth: 2.1,
                 color: AstralTheme.textPrimary)
-                .frame(width: 32, height: 32)
+                .frame(width: 34, height: 34)
                 .liquidGlass(in: Circle(), interactive: true)
+                .contentShape(Circle())
         }
+        .buttonStyle(PressableOrbStyle())
         .accessibilityLabel(Text(L("files.import", "Files")))
     }
 
     private var terminalButton: some View {
         Button {
-            env.showTerminal = true
+            env.presentTerminal(afterDismissingSheet: true)
         } label: {
-            AstralComputerIcon(
+            AIcon(
+                AstralIcons.terminal,
                 size: 15,
-                color: AstralTheme.textPrimary,
-                accentColor: AstralTheme.orbGreen,
-                isActive: true)
-                .frame(width: 32, height: 32)
+                strokeWidth: 2.1,
+                color: AstralTheme.orbGreen)
+                .frame(width: 34, height: 34)
                 .liquidGlass(in: Circle(), interactive: true)
+                .contentShape(Circle())
         }
+        .buttonStyle(PressableOrbStyle())
         .accessibilityLabel(Text(L("sandbox.terminal", "Files")))
     }
 
@@ -316,8 +329,9 @@ struct FilesView: View {
                 size: 14,
                 strokeWidth: 2.2,
                 color: AstralTheme.textPrimary)
-                .frame(width: 32, height: 32)
+                .frame(width: 34, height: 34)
                 .liquidGlass(in: Circle(), interactive: true)
+                .contentShape(Circle())
         }
         .accessibilityLabel(Text(L("files.sort", "Files")))
     }
@@ -331,9 +345,11 @@ struct FilesView: View {
                 size: 14,
                 strokeWidth: 2.2,
                 color: AstralTheme.textPrimary)
-                .frame(width: 32, height: 32)
+                .frame(width: 34, height: 34)
                 .liquidGlass(in: Circle(), interactive: true)
+                .contentShape(Circle())
         }
+        .buttonStyle(PressableOrbStyle())
         .accessibilityLabel(Text(L("common.refresh", "Shared")))
     }
 

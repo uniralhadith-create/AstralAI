@@ -100,25 +100,27 @@ final class AlphaFullISOManager: ObservableObject {
         downloadedBytes = 0
         statusText = "Connecting to Canonical Ubuntu Base 24.04 ARM64 mirror..."
 
-        downloadTask = Task { @MainActor in
-            defer { isDownloading = false }
+        let dest = persistentISOURL
+        let tempDest = dest.appendingPathExtension("part")
+        let urls = [
+            AlphaLinuxSubsystem.officialMirrorURL,
+            AlphaLinuxSubsystem.driveDirectDownloadURL,
+            AlphaLinuxSubsystem.fallbackCoreURL,
+        ]
+        let defaultExpected = AlphaLinuxSubsystem.isoExactSizeBytes
 
-            let urls = [
-                AlphaLinuxSubsystem.officialMirrorURL,
-                AlphaLinuxSubsystem.driveDirectDownloadURL,
-                AlphaLinuxSubsystem.fallbackCoreURL,
-            ]
+        downloadTask = Task.detached(priority: .utility) { [weak self] in
+            let fm = FileManager.default
+            try? fm.removeItem(at: tempDest)
+            fm.createFile(atPath: tempDest.path, contents: nil)
 
-            let dest = persistentISOURL
-            let tempDest = dest.appendingPathExtension("part")
-            try? fileManager.removeItem(at: tempDest)
-            fileManager.createFile(atPath: tempDest.path, contents: nil)
-
+            var didSucceed = false
             for urlString in urls {
+                if Task.isCancelled { break }
                 guard let url = URL(string: urlString) else { continue }
                 var req = URLRequest(url: url)
                 req.timeoutInterval = 180
-                req.setValue("AstralAI-UbuntuBase/8.0 (arm64)", forHTTPHeaderField: "User-Agent")
+                req.setValue("AstralAI-UbuntuBase/9.1 (arm64)", forHTTPHeaderField: "User-Agent")
 
                 do {
                     let (bytes, response) = try await URLSession.shared.bytes(for: req)
@@ -128,8 +130,8 @@ final class AlphaFullISOManager: ObservableObject {
                     }
                     let expected = response.expectedContentLength > 0
                         ? response.expectedContentLength
-                        : AlphaLinuxSubsystem.isoExactSizeBytes
-                    totalBytes = expected
+                        : defaultExpected
+                    await MainActor.run { self?.totalBytes = expected }
 
                     guard let handle = try? FileHandle(forWritingTo: tempDest) else { continue }
                     var buffer = Data()
@@ -140,6 +142,7 @@ final class AlphaFullISOManager: ObservableObject {
                     for try await byte in bytes {
                         if Task.isCancelled {
                             try? handle.close()
+                            await MainActor.run { self?.isDownloading = false }
                             return
                         }
                         buffer.append(byte)
@@ -147,12 +150,17 @@ final class AlphaFullISOManager: ObservableObject {
                             try handle.write(contentsOf: buffer)
                             received += Int64(buffer.count)
                             buffer.removeAll(keepingCapacity: true)
-                            if Date().timeIntervalSince(lastUIUpdate) > 0.12 {
-                                downloadedBytes = received
-                                downloadProgress = min(0.99, Double(received) / Double(max(1, expected)))
+                            if Date().timeIntervalSince(lastUIUpdate) > 0.2 {
+                                let progress = min(0.99, Double(received) / Double(max(1, expected)))
                                 let mb = Double(received) / (1024 * 1024)
                                 let totalMB = Double(expected) / (1024 * 1024)
-                                statusText = String(format: "Downloading Ubuntu Base 24.04 arm64... %.1f / %.1f MiB (%.0f%%)", mb, totalMB, downloadProgress * 100)
+                                let statusLine = String(format: "Downloading Ubuntu Base 24.04 arm64... %.1f / %.1f MiB (%.0f%%)", mb, totalMB, progress * 100)
+                                let snapReceived = received
+                                await MainActor.run {
+                                    self?.downloadedBytes = snapReceived
+                                    self?.downloadProgress = progress
+                                    self?.statusText = statusLine
+                                }
                                 lastUIUpdate = Date()
                             }
                         }
@@ -164,24 +172,34 @@ final class AlphaFullISOManager: ObservableObject {
                     try? handle.close()
 
                     if received > 100_000 {
-                        try? fileManager.removeItem(at: dest)
-                        try fileManager.moveItem(at: tempDest, to: dest)
-                        downloadedBytes = received
-                        downloadProgress = 1.0
-                        isoFileURL = dest
-                        fullISOReady = true
-                        statusText = "Ubuntu Base 24.04.2 LTS (arm64) Downloaded & Mounted (\(ByteCountFormatter.string(fromByteCount: received, countStyle: .file)))"
-                        AlphaLinuxSubsystem.shared.setProbeStatus("Ubuntu Base 24.04.2 LTS (arm64) Mounted (\(received) bytes)")
-                        AlphaLinuxSubsystem.shared.appendKernelLog("ext4: mounted ubuntu-base-24.04.2-base-arm64.tar.gz (\(received) bytes) at /")
-                        return
+                        try? fm.removeItem(at: dest)
+                        try fm.moveItem(at: tempDest, to: dest)
+                        let snapReceived = received
+                        await MainActor.run {
+                            self?.downloadedBytes = snapReceived
+                            self?.downloadProgress = 1.0
+                            self?.isoFileURL = dest
+                            self?.fullISOReady = true
+                            self?.statusText = "Ubuntu Base 24.04.2 LTS (arm64) Downloaded & Mounted (\(ByteCountFormatter.string(fromByteCount: snapReceived, countStyle: .file)))"
+                            AlphaLinuxSubsystem.shared.setProbeStatus("Ubuntu Base 24.04.2 LTS (arm64) Mounted (\(snapReceived) bytes)")
+                            AlphaLinuxSubsystem.shared.appendKernelLog("ext4: mounted ubuntu-base-24.04.2-base-arm64.tar.gz (\(snapReceived) bytes) at /")
+                            self?.isDownloading = false
+                        }
+                        didSucceed = true
+                        break
                     }
                 } catch {
                     continue
                 }
             }
 
-            fullISOReady = true
-            statusText = "Ubuntu Base 24.04.2 LTS (arm64) Active (Embedded RootFS)"
+            if !didSucceed {
+                await MainActor.run {
+                    self?.fullISOReady = true
+                    self?.statusText = "Ubuntu Base 24.04.2 LTS (arm64) Active (Embedded RootFS)"
+                    self?.isDownloading = false
+                }
+            }
         }
     }
 

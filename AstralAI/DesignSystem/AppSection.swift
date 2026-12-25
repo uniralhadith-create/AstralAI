@@ -99,19 +99,12 @@ public struct SectionSheet: View {
                     SettingsView()
                 }
             }
+            .navigationTitle(section.localizedTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    // The V3.5 redesigned back control — a glass orb with a
-                    // custom return arrow (mirrors in RTL).
-                    HStack(spacing: 10) {
-                        GlassBackButton {
-                            onDismiss()
-                        }
-
-                        Text(section.localizedTitle)
-                            .font(AstralTheme.headline(17))
-                            .foregroundStyle(AstralTheme.textPrimary)
+                    GlassBackButton(inToolbar: true) {
+                        onDismiss()
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -124,9 +117,9 @@ public struct SectionSheet: View {
                 }
             }
         }
+        .id(language.effectiveCode)
         .environment(\.layoutDirection, language.layoutDirection)
         .environment(\.locale, Locale(identifier: language.effectiveCode))
-        .preferredColorScheme(nil)
         .presentationDragIndicator(.visible)
     }
 }

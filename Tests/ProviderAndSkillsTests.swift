@@ -348,17 +348,6 @@ final class ProviderAndSkillsTests: XCTestCase {
             XCTAssertFalse(skill.name.isEmpty)
         }
     }
-}
-
-// MARK: - Data helpers
-
-private extension Data {
-    mutating func appendUInt32BE(_ value: UInt32) {
-        append(UInt8((value >> 24) & 0xFF))
-        append(UInt8((value >> 16) & 0xFF))
-        append(UInt8((value >> 8) & 0xFF))
-        append(UInt8(value & 0xFF))
-    }
 
     // MARK: - V2: Bedrock host detection & strict-provider encoding
 
@@ -443,5 +432,16 @@ private extension Data {
         XCTAssertFalse(LLMService.looksLikeToolRejection(
             LLMError.badResponse("model not found")))
         XCTAssertFalse(LLMService.looksLikeToolRejection(LLMError.unauthorized))
+    }
+}
+
+// MARK: - Data helpers
+
+private extension Data {
+    mutating func appendUInt32BE(_ value: UInt32) {
+        append(UInt8((value >> 24) & 0xFF))
+        append(UInt8((value >> 16) & 0xFF))
+        append(UInt8((value >> 8) & 0xFF))
+        append(UInt8(value & 0xFF))
     }
 }

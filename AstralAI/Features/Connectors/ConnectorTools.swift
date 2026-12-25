@@ -420,12 +420,37 @@ final class UniversalPluginTool: AgentTool {
         case "brave_search", "brave":
             let tok = store.token(for: .braveSearch)
             guard !tok.isEmpty else { return ToolResult(content: "Brave Search API key not configured.", isError: true) }
-            let q = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
-            var req = URLRequest(url: URL(string: "https://api.search.brave.com/res/v1/web/search?q=\(q)&count=8")!)
+            var comps = URLComponents(string: "https://api.search.brave.com/res/v1/web/search")
+            comps?.queryItems = [
+                URLQueryItem(name: "q", value: query),
+                URLQueryItem(name: "count", value: "8"),
+            ]
+            guard let url = comps?.url else {
+                return ToolResult(content: "Invalid Brave Search query.", isError: true)
+            }
+            var req = URLRequest(url: url)
             req.setValue(tok, forHTTPHeaderField: "X-Subscription-Token")
             req.setValue("application/json", forHTTPHeaderField: "Accept")
             let (data, _) = try await URLSession.shared.data(for: req)
             return ToolResult(content: String((String(data: data, encoding: .utf8) ?? "").prefix(6000)))
+
+        case "trello":
+            let apiKey = store.token(for: .trello)
+            let token = store.secondaryValue(for: .trello)
+            guard !apiKey.isEmpty, !token.isEmpty else {
+                return ToolResult(content: "Trello API key & token not configured.", isError: true)
+            }
+            var comps = URLComponents(string: "https://api.trello.com/1/members/me/boards")
+            comps?.queryItems = [
+                URLQueryItem(name: "key", value: apiKey),
+                URLQueryItem(name: "token", value: token),
+                URLQueryItem(name: "fields", value: "name,url,shortUrl"),
+            ]
+            guard let url = comps?.url else {
+                return ToolResult(content: "Invalid Trello request URL.", isError: true)
+            }
+            let (data, _) = try await URLSession.shared.data(from: url)
+            return ToolResult(content: String((String(data: data, encoding: .utf8) ?? "").prefix(5000)))
 
         case "tavily":
             let tok = store.token(for: .tavily)

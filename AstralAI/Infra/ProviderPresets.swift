@@ -117,13 +117,30 @@ public enum ProviderPresets {
             models: ["meta-llama/Llama-3.3-70B-Instruct-Turbo"]),
 
         ProviderPreset(
+            id: "antigravity",
+            name: "Google Antigravity (Gemini)",
+            nameAr: "Google Antigravity (جيميني)",
+            baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+            models: [
+                "gemini-2.5-pro",
+                "gemini-2.5-flash",
+                "gemini-2.5-flash-lite",
+            ],
+            keyHint: "Gemini API key from aistudio.google.com/app/api-keys — optimized for Astral autonomous agents",
+            keyHintAr: "مفتاح Gemini API من aistudio.google.com/app/api-keys — مُهيّأ لوكلاء Astral الذكيين"),
+
+        ProviderPreset(
             id: "gemini",
             name: "Google Gemini",
             nameAr: "Google Gemini",
             baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
-            models: ["gemini-2.0-flash", "gemini-2.0-flash-lite"],
-            keyHint: "Key from aistudio.google.com",
-            keyHintAr: "المفتاح من aistudio.google.com"),
+            models: [
+                "gemini-2.5-flash",
+                "gemini-2.5-pro",
+                "gemini-2.5-flash-lite",
+            ],
+            keyHint: "Key from aistudio.google.com/app/api-keys",
+            keyHintAr: "المفتاح من aistudio.google.com/app/api-keys"),
 
         ProviderPreset(
             id: "bedrock",

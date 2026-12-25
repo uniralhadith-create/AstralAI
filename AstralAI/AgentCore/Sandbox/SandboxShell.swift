@@ -76,6 +76,7 @@ final class SandboxShell: ObservableObject {
     @Published private(set) var cwd = SandboxShell.homePath
     @Published private(set) var history: [SandboxEntry] = []
     @Published private(set) var busy = false
+    private var activeCommandCount = 0
 
     // MARK: Roots & Identity
 
@@ -217,8 +218,12 @@ final class SandboxShell: ObservableObject {
 
         guard !command.isEmpty else { return .ok() }
 
+        activeCommandCount += 1
         busy = true
-        defer { busy = false }
+        defer {
+            activeCommandCount = max(0, activeCommandCount - 1)
+            busy = activeCommandCount > 0
+        }
 
         let result = await executePipeline(command)
         let entry = SandboxEntry(
@@ -379,14 +384,61 @@ final class SandboxShell: ObservableObject {
     // MARK: - Variable Expansion
 
     private func expandVariables(_ text: String) -> String {
-        var result = text
         var table = envVars
         table["PWD"] = cwd
-        for (key, value) in table.sorted(by: { $0.key.count > $1.key.count }) {
-            result = result.replacingOccurrences(of: "${\(key)}", with: value)
-            result = result.replacingOccurrences(of: "$\(key)", with: value)
+        var output = ""
+        output.reserveCapacity(text.count)
+
+        var inSingle = false
+        var inDouble = false
+        var i = text.startIndex
+        while i < text.endIndex {
+            let ch = text[i]
+            if ch == "'", !inDouble {
+                inSingle.toggle()
+                output.append(ch)
+                i = text.index(after: i)
+                continue
+            }
+            if ch == "\"", !inSingle {
+                inDouble.toggle()
+                output.append(ch)
+                i = text.index(after: i)
+                continue
+            }
+            if ch == "$", !inSingle {
+                let next = text.index(after: i)
+                if next < text.endIndex, text[next] == "{" {
+                    let keyStart = text.index(after: next)
+                    if let close = text[keyStart...].firstIndex(of: "}") {
+                        let key = String(text[keyStart..<close])
+                        if let val = table[key] {
+                            output.append(val)
+                        } else {
+                            output.append(String(text[i...close]))
+                        }
+                        i = text.index(after: close)
+                        continue
+                    }
+                } else if next < text.endIndex, (text[next].isLetter || text[next] == "_") {
+                    var end = next
+                    while end < text.endIndex, (text[end].isLetter || text[end].isNumber || text[end] == "_") {
+                        end = text.index(after: end)
+                    }
+                    let key = String(text[next..<end])
+                    if let val = table[key] {
+                        output.append(val)
+                    } else {
+                        output.append(String(text[i..<end]))
+                    }
+                    i = end
+                    continue
+                }
+            }
+            output.append(ch)
+            i = text.index(after: i)
         }
-        return result
+        return output
     }
 
     // MARK: - Command dispatch
@@ -418,15 +470,20 @@ final class SandboxShell: ObservableObject {
         }
 
         // Output redirection: `> file` overwrites, `>> file` appends.
+        // Remove the redirection operator and its paired path token by index so
+        // commands like `echo foo > foo` keep the argument `foo`.
         var redirect: (path: String, append: Bool)?
-        if let index = tokens.firstIndex(of: ">>"), index + 1 < tokens.count {
-            redirect = (tokens[index + 1], true)
-        } else if let index = tokens.firstIndex(of: ">"), index + 1 < tokens.count {
-            redirect = (tokens[index + 1], false)
-        }
-        var args = tokens.filter { $0 != ">" && $0 != ">>" }
-        if let redirect, let index = args.firstIndex(of: redirect.path) {
-            args.remove(at: index)
+        var args: [String] = []
+        var idx = 0
+        while idx < tokens.count {
+            let tok = tokens[idx]
+            if (tok == ">>" || tok == ">"), idx + 1 < tokens.count {
+                redirect = (tokens[idx + 1], tok == ">>")
+                idx += 2
+                continue
+            }
+            args.append(tok)
+            idx += 1
         }
 
         guard !args.isEmpty else { return .error("astra: parse error near redirection") }
@@ -515,7 +572,7 @@ final class SandboxShell: ObservableObject {
         case "dig", "nslookup", "host": result = await dnsLookup(operands)
         case "ifconfig", "ip": result = networkInterfaces()
         case "search": result = await search(operands)
-        case "apt", "apt-get", "apt-cache", "dpkg", "lsb_release", "ufw", "journalctl", "ubuntu-rootfs", "pkg", "apk": result = aptCommand(operands)
+        case "apt", "apt-get", "pkg", "apk": result = aptCommand(operands)
         case "git": result = await gitCommand(operands)
         case "tar": result = tarCommand(operands)
         case "zip": result = zipCommand(operands)
@@ -579,7 +636,7 @@ final class SandboxShell: ObservableObject {
                 "astra: command not found: \(name). Type `help` to list the available commands.")
         }
 
-        if let redirect {
+        if let redirect, !result.failed {
             result = applyRedirect(result.stdout, to: redirect.path, append: redirect.append)
         } else {
             result.stdout = Self.capped(result.stdout, limit: maxOutputChars)
@@ -1183,7 +1240,7 @@ final class SandboxShell: ObservableObject {
         text = regex.stringByReplacingMatches(
             in: text, options: [], range: range, withTemplate: replacement)
 
-        if inPlace || !paths.isEmpty {
+        if inPlace {
             try? text.data(using: .utf8)?.write(to: url, options: .atomic)
         }
         return .ok(text)
@@ -1418,8 +1475,9 @@ final class SandboxShell: ObservableObject {
             let end = min(offset + 16, slice.count)
             let chunk = slice[offset..<end]
             let hex = chunk.map { String(format: "%02x", $0) }.joined(separator: " ")
+            let paddedHex = hex.padding(toLength: 47, withPad: " ", startingAt: 0)
             let ascii = chunk.map { (32...126).contains($0) ? String(UnicodeScalar($0)) : "." }.joined()
-            lines.append(String(format: "%08x: %-47s  %@", offset, (hex as NSString).utf8String!, ascii))
+            lines.append(String(format: "%08x: %@  %@", offset, paddedHex, ascii))
             offset += 16
         }
         return .ok(lines.joined(separator: "\n"))
@@ -1539,7 +1597,11 @@ final class SandboxShell: ObservableObject {
                 let bounds = piece.split(separator: "-", omittingEmptySubsequences: false)
                 let start = bounds.first.flatMap { Int($0) } ?? 1
                 let end = bounds.count > 1 ? (bounds.last.flatMap { Int($0) } ?? 100_000) : 100_000
-                selected.formUnion(max(1, start)...min(end, 100_000))
+                let lo = max(1, start)
+                let hi = min(end, 100_000)
+                if lo <= hi {
+                    selected.formUnion(lo...hi)
+                }
                 if bounds.count < 2 || bounds.last?.isEmpty == true { openRange = true }
             } else if let fieldNumber = Int(piece), fieldNumber >= 1 {
                 selected.insert(fieldNumber)
@@ -3051,6 +3113,9 @@ final class SandboxShell: ObservableObject {
         }
         let normalized = "/" + stack.joined(separator: "/")
 
+        if normalized == "/" {
+            return supportBaseURL
+        }
         if normalized == Self.homePath || normalized.hasPrefix(Self.homePath + "/") {
             let relative = String(normalized.dropFirst(Self.homePath.count))
             return homeURL.appendingPathComponent(relative)
@@ -3115,6 +3180,9 @@ final class SandboxShell: ObservableObject {
         if full == mntStd { return Self.mntPath }
         if full.hasPrefix(mntStd + "/") {
             return Self.mntPath + String(full.dropFirst(mntStd.count))
+        }
+        if full == supportBaseURL.standardizedFileURL.path {
+            return "/"
         }
         return full
     }

@@ -46,7 +46,7 @@ struct SubAgentBar: View {
             tint: isRunning
                 ? AstralTheme.orbGreen.opacity(0.08)
                 : AstralTheme.actionFill.opacity(0.04),
-            interactive: true)
+            interactive: false)
         .shimmer(active: isRunning, cornerRadius: 999)
         .clipShape(Capsule(style: .continuous))
     }
@@ -54,18 +54,20 @@ struct SubAgentBar: View {
     private func agentBadge(for agent: SubAgentStatus) -> some View {
         let tint = orbColor(for: agent.state)
         return ZStack(alignment: .bottomTrailing) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(tint.opacity(0.16))
-                .frame(width: 26, height: 26)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(tint.opacity(0.28), lineWidth: 0.8))
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(tint.opacity(0.16))
+                    .frame(width: 26, height: 26)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(tint.opacity(0.28), lineWidth: 0.8))
 
-            AIcon(
-                AstralIcons.bot,
-                size: 15,
-                strokeWidth: 2.1,
-                color: tint)
+                AIcon(
+                    AstralIcons.bot,
+                    size: 14,
+                    strokeWidth: 2.1,
+                    color: tint)
+            }
 
             stateBadge(for: agent.state)
                 .offset(x: 3.5, y: 3.5)

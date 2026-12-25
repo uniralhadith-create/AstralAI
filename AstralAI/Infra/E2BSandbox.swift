@@ -392,6 +392,8 @@ final class E2BComputer: ObservableObject {
         sandboxID = nil
         envdToken = nil
         keepAliveTask?.cancel()
+        bootTask?.cancel()
+        bootTask = nil
         keepAliveTask = nil
         status = .off
         guard let id else { return }
@@ -401,6 +403,8 @@ final class E2BComputer: ObservableObject {
         _ = try? await Self.session.data(for: request)
     }
 
+    private var bootTask: Task<Void, Error>?
+
     // MARK: Lifecycle
 
     func ensureRunning() async throws {
@@ -408,60 +412,63 @@ final class E2BComputer: ObservableObject {
             refreshTimeout()
             return
         }
-        status = .starting
+        if let existing = bootTask {
+            return try await existing.value
+        }
 
-        // The create body per the official E2B API reference:
-        // templateID is REQUIRED (this was the V4.0 bug — a missing
-        // templateID made every boot fail with the schema validation
-        // error "Error at /templateID"). "base" is the official Ubuntu
-        // template Sandbox.create() uses.
-        let body: [String: Any] = [
-            "templateID": "base",
-            "timeout": 1800,
-        ]
+        let task = Task<Void, Error> { @MainActor in
+            defer { self.bootTask = nil }
+            self.status = .starting
 
-        // v2 first, deprecated v1 as fallback — identical responses.
-        let endpoints = ["v2/sandboxes", "sandboxes"]
-        var lastErrorBody = ""
-        var lastStatusCode = 0
-        var created: (sandboxID: String, envdToken: String)?
+            let body: [String: Any] = [
+                "templateID": "base",
+                "timeout": 1800,
+            ]
 
-        for endpoint in endpoints {
-            var request = URLRequest(
-                url: Self.apiBase.appendingPathComponent(endpoint))
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue(apiKey ?? "", forHTTPHeaderField: "X-API-Key")
-            request.timeoutInterval = 90
-            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
+            let endpoints = ["v2/sandboxes", "sandboxes"]
+            var lastErrorBody = ""
+            var lastStatusCode = 0
+            var created: (sandboxID: String, envdToken: String)?
 
-            let (data, response) = try await Self.session.data(for: request)
-            let http = response as? HTTPURLResponse
-            lastStatusCode = http?.statusCode ?? 0
-            lastErrorBody = String(data: data.prefix(500), encoding: .utf8) ?? ""
+            for endpoint in endpoints {
+                var request = URLRequest(
+                    url: Self.apiBase.appendingPathComponent(endpoint))
+                request.httpMethod = "POST"
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.setValue(self.apiKey ?? "", forHTTPHeaderField: "X-API-Key")
+                request.timeoutInterval = 90
+                request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
 
-            guard (200...299).contains(http?.statusCode ?? 0) else { continue }
+                let (data, response) = try await Self.session.data(for: request)
+                let http = response as? HTTPURLResponse
+                lastStatusCode = http?.statusCode ?? 0
+                lastErrorBody = String(data: data.prefix(500), encoding: .utf8) ?? ""
 
-            if let object = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any],
-               let sandboxID = object["sandboxID"] as? String,
-               let envdToken = object["envdAccessToken"] as? String {
-                created = (sandboxID, envdToken)
-                break
+                guard (200...299).contains(http?.statusCode ?? 0) else { continue }
+
+                if let object = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any],
+                   let sandboxID = object["sandboxID"] as? String,
+                   let envdToken = object["envdAccessToken"] as? String {
+                    created = (sandboxID, envdToken)
+                    break
+                }
             }
-        }
 
-        guard let boot = created else {
-            let message = lastErrorBody.isEmpty ? "HTTP \(lastStatusCode)" : lastErrorBody
-            status = .failed(String(message.prefix(180)))
-            throw LLMError.badResponse(
-                "Could not start the cloud computer: \(String(message.prefix(200)))")
-        }
+            guard let boot = created else {
+                let message = lastErrorBody.isEmpty ? "HTTP \(lastStatusCode)" : lastErrorBody
+                self.status = .failed(String(message.prefix(180)))
+                throw LLMError.badResponse(
+                    "Could not start the cloud computer: \(String(message.prefix(200)))")
+            }
 
-        self.sandboxID = boot.sandboxID
-        self.envdToken = boot.envdToken
-        status = .running
-        markActivity()
-        startKeepAlive()
+            self.sandboxID = boot.sandboxID
+            self.envdToken = boot.envdToken
+            self.status = .running
+            self.markActivity()
+            self.startKeepAlive()
+        }
+        bootTask = task
+        return try await task.value
     }
 
     /// E2B sandboxes auto-destroy after their timeout. While the agent is
@@ -511,7 +518,7 @@ final class E2BComputer: ObservableObject {
                 "cmd": "/bin/bash",
                 "args": ["-lc", command],
             ],
-            "envs": [],
+            "envs": [:] as [String: String],
             "cwd": "/home/user",
             "user": "user",
             "onStdout": ["format": 2],

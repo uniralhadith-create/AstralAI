@@ -62,31 +62,27 @@ struct FilePreviewView: View {
                 Spacer(minLength: 8)
 
                 ShareLink(item: url) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AstralTheme.textPrimary)
-                        .frame(width: 30, height: 30)
-                        .glassPill()
+                    AIcon(
+                        AstralIcons.share,
+                        size: 14,
+                        strokeWidth: 2.2,
+                        color: AstralTheme.textPrimary)
+                        .frame(width: 34, height: 34)
+                        .liquidGlass(in: Circle(), interactive: true)
+                        .contentShape(Circle())
                 }
                 .accessibilityLabel(Text(L("common.share", "Shared")))
 
-                Button {
+                GlassCloseButton {
                     videoPlayer?.pause()
                     dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AstralTheme.textPrimary)
-                        .frame(width: 30, height: 30)
-                        .glassPill()
                 }
-                .accessibilityLabel(Text(L("common.close", "Shared")))
             }
             .padding(.horizontal, AstralTheme.Spacings.m)
             .padding(.vertical, AstralTheme.Spacings.s)
 
             Rectangle()
-                .fill(Color.white.opacity(0.06))
+                .fill(AstralTheme.separator)
                 .frame(height: 1)
         }
     }

@@ -107,7 +107,6 @@ struct QuickLaunchView: View {
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
             .liquidCapsule()
-            .padding(.top, 6)
         }
         .padding(.top, 8)
     }
@@ -134,6 +133,10 @@ struct QuickLaunchView: View {
     }
 
     // MARK: Composer
+
+    private var hasDraftText: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     private var composerPanel: some View {
         VStack(spacing: 10) {
@@ -162,17 +165,15 @@ struct QuickLaunchView: View {
                         .background(Circle().fill(AstralTheme.actionFill))
                 }
                 .buttonStyle(PressableOrbStyle())
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sending)
-                .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.4 : 1)
-                // V4.7.0: the button breathes awake the moment there is
-                // something to send — a scale pulse, not just a fade.
-                .scaleEffect(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.86 : 1)
-                .animation(.spring(response: 0.32, dampingFraction: 0.7), value: draft.isEmpty)
+                .disabled(!hasDraftText || sending)
+                .opacity(hasDraftText ? 1 : 0.4)
+                .scaleEffect(hasDraftText ? 1 : 0.86)
+                .animation(.spring(response: 0.32, dampingFraction: 0.7), value: hasDraftText)
                 .padding(.trailing, 8)
             }
             .liquidGlass(
                 in: RoundedRectangle(cornerRadius: 27, style: .continuous),
-                interactive: true)
+                interactive: false)
             .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
 
             Text(L("quick.swipeHint", "Chat"))
@@ -236,7 +237,12 @@ struct QuickLaunchView: View {
 /// A single-canvas star field — deterministic positions, drifting
 /// twinkles, no timers (TimelineView drives the phase).
 private struct QuickStarfield: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let starColor: Color = colorScheme == .dark ? .white : AstralTheme.actionFill
+        let baseAlpha = colorScheme == .dark ? 0.16 : 0.08
+        let peakAlpha = colorScheme == .dark ? 0.48 : 0.22
         TimelineView(.animation(minimumInterval: 0.08)) { timeline in
             Canvas { context, size in
                 let date = timeline.date.timeIntervalSinceReferenceDate
@@ -246,13 +252,13 @@ private struct QuickStarfield: View {
                     let y = size.height * fract(sin(seed * 78.233) * 43758.5453)
                     let radius = 0.7 + fract(sin(seed * 39.425) * 43758.5453) * 1.5
                     let phase = sin(date * (0.35 + fract(seed * 0.7) * 0.6) + seed)
-                    let alpha = 0.16 + 0.5 * max(0, phase)
+                    let alpha = baseAlpha + peakAlpha * max(0, phase)
                     let rect = CGRect(
                         x: x - radius, y: y - radius,
                         width: radius * 2, height: radius * 2)
                     context.fill(
                         Path(ellipseIn: rect),
-                        with: .color(.white.opacity(alpha)))
+                        with: .color(starColor.opacity(alpha)))
                 }
             }
         }

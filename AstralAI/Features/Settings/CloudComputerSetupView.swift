@@ -4,6 +4,7 @@ import SwiftUI
 
 struct CloudComputerSetupView: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var language: LocalizationManager
 
     @ObservedObject private var mode = ComputerModeController.shared
     @ObservedObject private var cloud = E2BComputer.shared
@@ -15,6 +16,8 @@ struct CloudComputerSetupView: View {
     @State private var testResult: String?
     @State private var testFailed = false
     @State private var ubuntuActionMessage: String?
+
+    private var isArabic: Bool { language.effectiveCode == "ar" }
 
     private var trimmedKey: String {
         keyText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -37,7 +40,7 @@ struct CloudComputerSetupView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                GlassBackButton {
+                GlassBackButton(inToolbar: true) {
                     dismiss()
                 }
             }
@@ -78,7 +81,7 @@ struct CloudComputerSetupView: View {
             HStack(spacing: 10) {
                 modeCard(
                     title: L("settings.modeLocal", "Settings"),
-                    caption: "Ubuntu Base 24.04 · iPhone",
+                    caption: isArabic ? "بيئة محلية · iPhone" : "On-device · astra-os",
                     icon: AstralIcons.cpu,
                     selected: mode.mode == .local) {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
@@ -88,7 +91,7 @@ struct CloudComputerSetupView: View {
 
                 modeCard(
                     title: L("settings.modeCloud", "Settings"),
-                    caption: "Ubuntu · E2B Root",
+                    caption: isArabic ? "سحابي · Ubuntu E2B" : "Cloud · Ubuntu E2B",
                     icon: AstralIcons.cloud,
                     selected: mode.mode == .cloud) {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
@@ -105,33 +108,45 @@ struct CloudComputerSetupView: View {
         .glassCard(cornerRadius: 22, depth: .panel)
     }
 
-    // MARK: Official Ubuntu Base 24.04.2 LTS (Noble Numbat · ARM64) Control Card
+    // MARK: Local Environment Card (Simple & Clean)
 
     private var ubuntuBaseKernelSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                AIcon(
-                    AstralIcons.terminal,
-                    size: 16,
-                    strokeWidth: 2.1,
-                    color: Color(red: 0.91, green: 0.33, blue: 0.13))
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(AstralTheme.orbGreen.opacity(0.14))
+                        .frame(width: 34, height: 34)
+                    AIcon(
+                        AstralIcons.terminal,
+                        size: 16,
+                        strokeWidth: 2.1,
+                        color: AstralTheme.orbGreen)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Ubuntu Base 24.04.2 LTS (Noble Numbat · arm64)")
+                    Text(isArabic ? "البيئة المحلية (astra-os)" : "Local Workspace (astra-os)")
                         .font(AstralTheme.headline(14.5))
                         .foregroundStyle(AstralTheme.textPrimary)
-                    Text(AlphaLinuxSubsystem.isoFileName)
+                    Text("Ubuntu 24.04 LTS · Python 3.12 · Node.js")
                         .font(AstralTheme.mono(10.5))
                         .foregroundStyle(AstralTheme.textSecondary)
                 }
                 Spacer()
+                Circle()
+                    .fill(AstralTheme.orbGreen)
+                    .frame(width: 8, height: 8)
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                kernelDetailRow(label: "Distro", value: "Ubuntu 24.04.2 LTS (Noble Numbat)")
-                kernelDetailRow(label: "Arch", value: "arm64 / aarch64-linux-gnu (Native)")
-                kernelDetailRow(label: "Kernel", value: AlphaLinuxSubsystem.kernelRelease)
-                kernelDetailRow(label: "Packages", value: "APT 2.7.14 · dpkg 1.22.6 · Python 3.12 · Node 20")
-                kernelDetailRow(label: "Status", value: isoManager.statusText)
+                kernelDetailRow(
+                    label: isArabic ? "المسار" : "Home",
+                    value: SandboxShell.homePath)
+                kernelDetailRow(
+                    label: isArabic ? "الأدوات" : "Runtimes",
+                    value: "Shell · Python 3.12 · Node.js · SQLite3")
+                kernelDetailRow(
+                    label: isArabic ? "الحالة" : "Status",
+                    value: isoManager.statusText)
             }
             .padding(10)
             .background(
@@ -140,7 +155,7 @@ struct CloudComputerSetupView: View {
 
             if isoManager.isDownloading {
                 ProgressView(value: isoManager.downloadProgress)
-                    .tint(Color(red: 0.91, green: 0.33, blue: 0.13))
+                    .tint(AstralTheme.orbGreen)
             }
 
             HStack(spacing: 8) {
@@ -149,42 +164,49 @@ struct CloudComputerSetupView: View {
                         isoManager.cancelDownload()
                     } else {
                         isoManager.downloadAndMountFullISO()
-                        ubuntuActionMessage = "Streaming official Ubuntu Base 24.04.2 LTS (arm64) from cdimage.ubuntu.com..."
+                        ubuntuActionMessage = isArabic
+                            ? "جارٍ مزامنة ملفات Ubuntu Base 24.04..."
+                            : "Syncing Ubuntu Base 24.04 package..."
                     }
                 } label: {
                     HStack(spacing: 6) {
                         if isoManager.isDownloading {
                             ProgressView().controlSize(.mini)
                         } else {
-                            AIcon(AstralIcons.checkCircle, size: 13, strokeWidth: 2.1, color: AstralTheme.orbGreen)
+                            AIcon(AstralIcons.refresh, size: 13, strokeWidth: 2.1, color: AstralTheme.orbGreen)
                         }
-                        Text(isoManager.isDownloading ? "Cancel" : "Sync Ubuntu Base 24.04")
-                            .font(AstralTheme.headline(12))
+                        Text(isoManager.isDownloading
+                             ? L("common.cancel", "Shared")
+                             : (isArabic ? "تحديث البيئة" : "Sync Environment"))
+                            .font(AstralTheme.headline(12.5))
                             .foregroundStyle(AstralTheme.textPrimary)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 10)
                     .liquidGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous), interactive: true)
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableOrbStyle())
 
                 Button {
                     Task {
                         let res = await SandboxShell.shared.run("ubuntu-rootfs extract")
-                        ubuntuActionMessage = res.stdout.components(separatedBy: .newlines).first ?? "Extracted Ubuntu Base config"
+                        ubuntuActionMessage = res.stdout.components(separatedBy: .newlines).first
+                            ?? (isArabic ? "تم استخراج الإعدادات بنجاح" : "Environment config extracted")
                     }
                 } label: {
                     HStack(spacing: 6) {
                         AIcon(AstralIcons.fileCode, size: 13, strokeWidth: 2.1, color: AstralTheme.textPrimary)
-                        Text("Extract to Files")
-                            .font(AstralTheme.headline(12))
+                        Text(isArabic ? "تصدير للملفات" : "Export Config")
+                            .font(AstralTheme.headline(12.5))
                             .foregroundStyle(AstralTheme.textPrimary)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 10)
                     .liquidGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous), interactive: true)
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableOrbStyle())
             }
 
             if let ubuntuActionMessage {

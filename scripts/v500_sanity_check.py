@@ -126,26 +126,26 @@ def main() -> int:
         for key in set(ar) - set(en):
             failures.append(f"ar/{table}.strings: key missing in en: {key}")
 
-    # 3. Release invariants for V8.0.0
+    # 3. Release invariants for V9.1.0
     project = (ROOT / "project.yml").read_text(encoding="utf-8")
-    if project.count("9.0.0") != 4:
-        failures.append(f"project.yml: expected 4 x 9.0.0, found {project.count('9.0.0')}")
-    target_build = 'CURRENT_PROJECT_VERSION: "20"'
+    if project.count("9.1.0") != 4:
+        failures.append(f"project.yml: expected 4 x 9.1.0, found {project.count('9.1.0')}")
+    target_build = 'CURRENT_PROJECT_VERSION: "21"'
     if project.count(target_build) != 3:
-        failures.append(f"project.yml: expected 3 x CURRENT_PROJECT_VERSION 20, found {project.count(target_build)}")
+        failures.append(f"project.yml: expected 3 x CURRENT_PROJECT_VERSION 21, found {project.count(target_build)}")
     # CRITICAL: Info.plist CFBundleVersion (device-displayed build) must match
     # CURRENT_PROJECT_VERSION — xcodegen writes info.properties straight into
     # Info.plist and iOS shows THAT number, not the build setting (V5 build-13
     # regression shipped an IPA reporting build 12 because only one of the two
     # was bumped).
-    info_build = 'CFBundleVersion: "20"'
+    info_build = 'CFBundleVersion: "21"'
     if info_build not in project:
-        failures.append("project.yml: info.properties CFBundleVersion != 20 (device shows THIS build number — must match CURRENT_PROJECT_VERSION)")
+        failures.append("project.yml: info.properties CFBundleVersion != 21 (device shows THIS build number — must match CURRENT_PROJECT_VERSION)")
 
     for lang in ["en", "ar"]:
         badge = (ROOT / f"AstralAI/Resources/{lang}.lproj/Shared.strings").read_text(encoding="utf-8")
-        if "V9.0.0" not in badge:
-            failures.append(f"versionBadge not updated to V9.0.0 ({lang})")
+        if "V9.1.0" not in badge:
+            failures.append(f"versionBadge not updated to V9.1.0 ({lang})")
 
     shell = (ROOT / "AstralAI/AgentCore/Sandbox/SandboxShell.swift").read_text(encoding="utf-8")
     if "astra-os 8.0.0" not in shell:

@@ -82,6 +82,7 @@ struct ComposerView: View {
             }
             .environmentObject(language)
             .environment(\.layoutDirection, language.layoutDirection)
+            .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
         .sheet(isPresented: $showingActionPanel) {
             ComposerActionPanel(
@@ -102,13 +103,12 @@ struct ComposerView: View {
                 },
                 onOpenTerminal: {
                     showingActionPanel = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        env.showTerminal = true
-                    }
+                    env.presentTerminal(afterDismissingSheet: true)
                 })
                 .environmentObject(env)
                 .environmentObject(language)
                 .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
                 .presentationDetents([.height(460)])
                 .presentationDragIndicator(.visible)
         }
@@ -124,6 +124,7 @@ struct ComposerView: View {
                 })
                 .environmentObject(language)
                 .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
@@ -256,7 +257,7 @@ struct ComposerView: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(AstralTheme.actionForeground)
                         .frame(width: 38, height: 38)
-                        .background(Circle().fill(AstralTheme.actionFill.opacity(0.55)))
+                        .background(Circle().fill(AstralTheme.actionFill.opacity(0.85)))
                 }
                 .transition(.scale.combined(with: .opacity))
                 .accessibilityLabel(Text(L("common.stop", "Shared")))
@@ -425,7 +426,7 @@ struct ComposerView: View {
             .padding(.vertical, 8)
             .liquidCapsule(
                 tint: enabled.isEmpty ? .clear : AstralTheme.accent.opacity(0.12),
-                interactive: false)
+                interactive: true)
             .contentShape(Capsule())
         }
         .buttonStyle(PressableIconButtonStyle())
@@ -693,11 +694,11 @@ struct ComposerActionPanel: View {
                         .foregroundStyle(AstralTheme.textPrimary)
                     Spacer(minLength: 0)
                     AIcon(
-                        language.layoutDirection == .rightToLeft
-                            ? "arrow-left" : AstralIcons.chevronForward,
+                        AstralIcons.chevronForward,
                         size: 13,
                         strokeWidth: 2.2,
                         color: AstralTheme.textSecondary)
+                        .scaleEffect(x: language.layoutDirection == .rightToLeft ? -1 : 1, y: 1)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 13)
@@ -706,7 +707,7 @@ struct ComposerActionPanel: View {
                     interactive: true)
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableOrbStyle())
             .padding(.horizontal, 16)
 
             Spacer(minLength: 0)
@@ -736,7 +737,7 @@ struct ComposerActionPanel: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 7) {
+            VStack(spacing: 6) {
                 AIcon(
                     icon,
                     size: 18,
@@ -759,13 +760,13 @@ struct ComposerActionPanel: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: caption == nil ? 86 : 96)
+            .frame(height: 92)
             .liquidGlass(
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous),
                 interactive: true)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableOrbStyle())
         .accessibilityLabel(Text(title))
     }
 }
@@ -789,12 +790,16 @@ struct FileAttachmentChip: View {
 
             Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 14))
+                    .font(.system(size: 15))
                     .foregroundStyle(AstralTheme.textSecondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(L("chat.attachments.remove", "Chat")))
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
         .frame(height: 36)
         .liquidCapsule()
         .overlay(Capsule().stroke(AstralTheme.separator, lineWidth: 1))
@@ -848,11 +853,15 @@ private struct VideoAttachmentThumbnail: View {
 
             Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 16))
+                    .font(.system(size: 18))
                     .foregroundStyle(AstralTheme.textPrimary)
                     .background(Circle().fill(AstralTheme.surface))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
             }
-            .offset(x: 6, y: -6)
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L("chat.attachments.remove", "Chat")))
+            .offset(x: 4, y: -4)
         }
         .task {
             if let url = MediaStore.videoURL(for: video) {
@@ -891,11 +900,15 @@ private struct AttachmentThumbnail: View {
 
             Button(action: onRemove) {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 16))
+                    .font(.system(size: 18))
                     .foregroundStyle(AstralTheme.textPrimary)
                     .background(Circle().fill(AstralTheme.surface))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
             }
-            .offset(x: 6, y: -6)
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L("chat.attachments.remove", "Chat")))
+            .offset(x: 4, y: -4)
         }
         .task {
             thumbnail = MediaStore.uiImage(image, thumbnailMax: 160)
@@ -919,6 +932,7 @@ private struct ComposerSkillsQuickSheet: View {
     var onManageSkills: () -> Void
     var onOpenConnectors: () -> Void
 
+    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var language: LocalizationManager
     @ObservedObject private var skillStore = SkillStore.shared
     @ObservedObject private var connectors = ConnectorStore.shared
@@ -985,6 +999,13 @@ private struct ComposerSkillsQuickSheet: View {
             }
             .navigationTitle(L("tab.skills", "Shared"))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.done", "Shared")) {
+                        dismiss()
+                    }
+                }
+            }
         }
     }
 }

@@ -30,13 +30,28 @@
 
 /* V3.6 — سجل نشاط الوكيل (العربية) */
 
-"sandbox.tab.agent" = "الوكيل";
-"sandbox.tab.shell" = "الشل";
-"sandbox.tab.desktop" = "سطح المكتب";
+"sandbox.tab.agent" = "النشاط";
+"sandbox.tab.shell" = "الأوامر";
+"sandbox.tab.desktop" = "المساحة";
 "sandbox.tab.live" = "مباشر";
 "sandbox.activity.title" = "نشاط الوكيل المباشر";
-"sandbox.activity.empty" = "كل اللي الوكيل بيعمله بيظهر هنا لحظة بلحظة — بحث ويب، قراءة صفحات، متصفح، أوامر، ملفات وكود — زي كونسول Claude Code. ابعتله مهمة وشوفه بيشتغل.";
-"sandbox.computerIdle" = "الكمبيوتر غير نشط";
+"sandbox.activity.empty" = "كل خطوة ينفّذها الوكيل تظهر هنا لحظة بلحظة — البحث، القراءة، الأوامر، الأكواد والملفات. أرسل مهمة وتابع العمل بهدوء.";
+"sandbox.computerIdle" = "بيئة العمل جاهزة";
+"sandbox.statusActive" = "يعمل الآن";
+"sandbox.statusReady" = "جاهز";
+"sandbox.workspace.runtimeTitle" = "بيئة التشغيل";
+"sandbox.workspace.quickRunTitle" = "تشغيل سريع";
+"sandbox.workspace.quickRunHint" = "جرّب كود بايثون أو أمر بسيط مباشرة داخل مساحة العمل.";
+"sandbox.workspace.filesTitle" = "الملفات الأخيرة";
+"sandbox.workspace.filesEmpty" = "الملفات التي تنشئها أنت أو الوكيل ستظهر هنا تلقائياً.";
+"sandbox.workspace.openRunner" = "فتح";
+"sandbox.workspace.copied" = "تم نسخ المسار";
+"sandbox.workspace.save" = "حفظ";
+"sandbox.workspace.clearOutput" = "مسح";
+"sandbox.workspace.engineLocal" = "محلي";
+"sandbox.workspace.engineCloud" = "سحابي";
+"sandbox.workspace.rootfsReady" = "أدوات النظام جاهزة";
+"sandbox.workspace.rootfsSync" = "تحديث حزمة النظام";
 
 /* Cloud terminal — Arabic (V4.0) */
 "sandbox.tab.cloud" = "السحابي";

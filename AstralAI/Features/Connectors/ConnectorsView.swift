@@ -81,15 +81,19 @@ struct ConnectorsView: View {
             ConnectorConfigSheet(kind: kind)
                 .environmentObject(language)
                 .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
         .sheet(isPresented: $showAddMCPSheet) {
             addMCPServerSheet
+                .environmentObject(language)
                 .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
         .sheet(isPresented: $showTelegramConsole) {
             TelegramConsoleSheet()
                 .environmentObject(language)
                 .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
     }
 
@@ -165,14 +169,15 @@ struct ConnectorsView: View {
                              : (isArabic ? "تشغيل وكيل تليجرام" : "Start Telegram Agent"))
                             .font(AstralTheme.headline(12))
                     }
-                    .foregroundStyle(telegram.isPolling ? AstralTheme.danger : .black)
+                    .foregroundStyle(telegram.isPolling ? AstralTheme.danger : .white)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(telegram.isPolling ? AstralTheme.danger.opacity(0.15) : AstralTheme.orbGreen))
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableOrbStyle())
 
                 Button {
                     showTelegramConsole = true
@@ -181,10 +186,11 @@ struct ConnectorsView: View {
                         .font(AstralTheme.headline(12))
                         .foregroundStyle(AstralTheme.textPrimary)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .liquidGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.vertical, 10)
+                        .liquidGlass(in: RoundedRectangle(cornerRadius: 12, style: .continuous), interactive: true)
+                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableOrbStyle())
             }
 
             if let err = telegram.lastError {
@@ -221,12 +227,13 @@ struct ConnectorsView: View {
                         Text(isArabic ? "إضافة MCP" : "Add MCP")
                             .font(AstralTheme.headline(11.5))
                     }
-                    .foregroundStyle(.black)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 7)
                     .background(Capsule().fill(AstralTheme.orbGreen))
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableOrbStyle())
             }
 
             ForEach(store.mcpServers) { server in
@@ -238,7 +245,9 @@ struct ConnectorsView: View {
                         Text(server.name)
                             .font(AstralTheme.headline(12.5))
                             .foregroundStyle(AstralTheme.textPrimary)
-                        Text("\(server.endpointURL) · \(server.discoveredTools.count) tools")
+                        Text(isArabic
+                             ? "\(server.endpointURL) · \(server.discoveredTools.count) أداة"
+                             : "\(server.endpointURL) · \(server.discoveredTools.count) tools")
                             .font(AstralTheme.mono(10))
                             .foregroundStyle(AstralTheme.textSecondary)
                             .lineLimit(1)
@@ -248,17 +257,21 @@ struct ConnectorsView: View {
                         Task { _ = await store.refreshMCPTools(for: server.id) }
                     } label: {
                         AIcon(AstralIcons.refresh, size: 13, strokeWidth: 2, color: AstralTheme.accent)
-                            .padding(6)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableOrbStyle())
+                    .accessibilityLabel(Text(L("common.refresh", "Shared")))
 
                     Button {
                         store.deleteMCPServer(server.id)
                     } label: {
                         AIcon(AstralIcons.trash, size: 13, strokeWidth: 2, color: AstralTheme.danger)
-                            .padding(6)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableOrbStyle())
+                    .accessibilityLabel(Text(L("common.delete", "Shared")))
                 }
                 .padding(10)
                 .background(

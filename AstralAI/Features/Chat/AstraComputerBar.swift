@@ -79,15 +79,7 @@ struct AstraComputerBar: View {
                             endPoint: .bottomTrailing))
                     .overlay(
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .stroke(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0.32),
-                                        Color.white.opacity(0.06),
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing),
-                                lineWidth: 0.8))
+                            .stroke(AstralTheme.separator, lineWidth: 0.8))
 
                 AstralComputerIcon(
                     size: 19,
@@ -116,21 +108,10 @@ struct AstraComputerBar: View {
 
     private var statusStack: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                Text(L("computer.barTitle", "Chat"))
-                    .font(AstralTheme.headline(13.5))
-                    .foregroundStyle(AstralTheme.textPrimary)
-                    .lineLimit(1)
-
-                Text("V8.5")
-                    .font(AstralTheme.mono(8.5).weight(.bold))
-                    .foregroundStyle(AstralTheme.orbGreen)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1.5)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(AstralTheme.orbGreen.opacity(0.14)))
-            }
+            Text(L("computer.barTitle", "Chat"))
+                .font(AstralTheme.headline(13.5))
+                .foregroundStyle(AstralTheme.textPrimary)
+                .lineLimit(1)
 
             Text(statusDetail)
                 .font(AstralTheme.mono(10.5))

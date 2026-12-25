@@ -168,8 +168,7 @@ enum TextToolProtocol {
                 || trimmed.hasPrefix("STEP_COMPLETE:")
                 || trimmed.hasPrefix("STEP_BLOCKED:")
                 || trimmed.contains("ASTRAL_TOOL {")
-                || trimmed.contains("ASTRAL_TOOL:")
-                || (trimmed.hasPrefix("{") && trimmed.contains("\"name\"") && trimmed.contains("\"arguments\"")) {
+                || trimmed.contains("ASTRAL_TOOL:") {
                 return false
             }
             return true
@@ -222,11 +221,13 @@ enum TextToolProtocol {
             }
 
             // Even if braces were not balanced by quote-aware scan (because of
-            // an odd number of unescaped quotes on the line), try line-level
-            // recovery to the end of the line!
+            // an odd number of unescaped quotes on the line), ONLY attempt
+            // line-level recovery when the line actually closes with `}` — never
+            // on truncated mid-stream chunks!
             let lineEnd = text[jsonStart...].firstIndex(of: "\n") ?? text.endIndex
             let lineSlice = String(text[jsonStart..<lineEnd])
-            if let recovered = recoverMalformedCall(from: lineSlice) {
+            if lineSlice.trimmingCharacters(in: .whitespaces).hasSuffix("}"),
+               let recovered = recoverMalformedCall(from: lineSlice) {
                 calls.append(Call(
                     name: recovered.name,
                     argumentsJSON: recovered.arguments,

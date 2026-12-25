@@ -32,7 +32,12 @@ struct ChatView: View {
         let id: String
         let icon: String
         let titleKey: String
-        let prompt: String
+        let promptEn: String
+        let promptAr: String
+
+        func prompt(isArabic: Bool) -> String {
+            isArabic ? promptAr : promptEn
+        }
     }
 
     private static let suggestions: [Suggestion] = [
@@ -40,22 +45,26 @@ struct ChatView: View {
             id: "news",
             icon: AstralIcons.search,
             titleKey: "chat.suggestions.news.title",
-            prompt: "Research the latest AI news and give me a briefing with sources"),
+            promptEn: "Research the latest AI news and give me a briefing with sources",
+            promptAr: "ابحث عن أحدث أخبار الذكاء الاصطناعي وقدم لي ملخصاً منظماً مع المصادر"),
         Suggestion(
             id: "trip",
             icon: AstralIcons.map,
             titleKey: "chat.suggestions.trip.title",
-            prompt: "Plan a 3-day trip with a full itinerary and budget table"),
+            promptEn: "Plan a 3-day trip with a full itinerary and budget table",
+            promptAr: "خطط لي رحلة لمدة 3 أيام مع جدول يومي كامل وجدول للميزانية"),
         Suggestion(
             id: "script",
             icon: AstralIcons.braces,
             titleKey: "chat.suggestions.script.title",
-            prompt: "Write a Python script that renames files by date and save it"),
+            promptEn: "Write a Python script that renames files by date and save it",
+            promptAr: "اكتب سكربت بايثون لإعادة تسمية الملفات حسب التاريخ واحفظه في مساحة العمل"),
         Suggestion(
             id: "compare",
             icon: AstralIcons.table,
             titleKey: "chat.suggestions.compare.title",
-            prompt: "Compare the top 3 flagship phones this year in a table"),
+            promptEn: "Compare the top 3 flagship phones this year in a table",
+            promptAr: "قارن بين أفضل 3 هواتف رائدة هذا العام في جدول منظم"),
     ]
 
     // MARK: Body
@@ -374,7 +383,8 @@ struct ChatView: View {
         var pendingThoughts: [String] = []
         var pendingSteps: [TurnStepItem] = []
         var seenCallIDs: Set<String> = []
-        var currentGroupAnchorID: String = UUID().uuidString
+        var currentGroupAnchorID: String = "turn-initial"
+        var groupCounter = 0
 
         func flushPendingGroup() {
             guard !pendingThoughts.isEmpty || !pendingSteps.isEmpty else { return }
@@ -386,7 +396,8 @@ struct ChatView: View {
             pendingThoughts = []
             pendingSteps = []
             seenCallIDs = []
-            currentGroupAnchorID = UUID().uuidString
+            groupCounter += 1
+            currentGroupAnchorID = "turn-group-\(groupCounter)"
         }
 
         for index in messages.indices {
@@ -600,7 +611,7 @@ struct ChatView: View {
                         Circle()
                             .fill(AstralTheme.actionFill.opacity(0.05))
                             .frame(width: 82, height: 82)
-                            .liquidGlass(in: Circle(), interactive: true)
+                            .liquidGlass(in: Circle(), interactive: false)
 
                         Image("AstralMark")
                             .resizable()
@@ -622,23 +633,31 @@ struct ChatView: View {
                         .lineSpacing(3)
                         .padding(.horizontal, AstralTheme.Spacings.xl)
 
-                    // Live environment pill with custom computer vector icon.
-                    HStack(spacing: 7) {
-                        Circle()
-                            .fill(AstralTheme.orbGreen)
-                            .frame(width: 6, height: 6)
-                        AstralComputerIcon(
-                            size: 13,
-                            color: AstralTheme.textSecondary,
-                            accentColor: AstralTheme.orbGreen,
-                            isActive: true)
-                        Text("astra-os · /home/astral · root + web")
-                            .font(AstralTheme.mono(10.5))
-                            .foregroundStyle(AstralTheme.textSecondary)
+                    // Live workspace quick pill — opens the simplified Local Workspace sheet.
+                    Button {
+                        env.presentTerminal()
+                    } label: {
+                        HStack(spacing: 7) {
+                            Circle()
+                                .fill(AstralTheme.orbGreen)
+                                .frame(width: 6, height: 6)
+                            AIcon(
+                                AstralIcons.terminal,
+                                size: 12.5,
+                                strokeWidth: 2.1,
+                                color: AstralTheme.textSecondary)
+                            Text(language.effectiveCode == "ar"
+                                 ? "مساحة العمل المحلية · astra-os"
+                                 : "Local Workspace · astra-os")
+                                .font(AstralTheme.mono(10.5))
+                                .foregroundStyle(AstralTheme.textSecondary)
+                        }
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 6.5)
+                        .liquidCapsule(interactive: true)
+                        .contentShape(Capsule())
                     }
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 6)
-                    .liquidCapsule(interactive: true)
+                    .buttonStyle(PressableOrbStyle())
 
                     // Connectors, Plugins, MCP & Telegram quick entry pill
                     Button {
@@ -669,7 +688,8 @@ struct ChatView: View {
                         .padding(.vertical, 7.5)
                         .liquidCapsule(
                             tint: AstralTheme.orbGreen.opacity(0.12),
-                            interactive: false)
+                            interactive: true)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(PressableOrbStyle())
 
@@ -705,13 +725,14 @@ struct ChatView: View {
             }
             .padding(.horizontal, AstralTheme.Spacings.m)
             .padding(.top, AstralTheme.Spacings.xs)
-            .padding(.bottom, AstralTheme.Spacings.s)
+            .padding(.bottom, AstralTheme.Spacings.xs)
         }
     }
 
     private func suggestionChip(_ suggestion: Suggestion) -> some View {
         Button {
-            startSession(with: suggestion.prompt, images: [], videos: [], attachments: [])
+            let prompt = suggestion.prompt(isArabic: language.effectiveCode == "ar")
+            startSession(with: prompt, images: [], videos: [], attachments: [])
         } label: {
             HStack(spacing: 10) {
                 ZStack {
@@ -856,7 +877,7 @@ struct ChatView: View {
                 .padding(.top, 8)
                 .padding(.bottom, AstralTheme.Spacings.s)
         }
-        .frame(width: 320, alignment: .leading)
+        .frame(width: min(320, UIScreen.main.bounds.width - 56), alignment: .leading)
         .frame(maxHeight: .infinity)
         .glassCard(cornerRadius: 28, depth: .panel)
     }
@@ -884,9 +905,11 @@ struct ChatView: View {
                     size: 14,
                     strokeWidth: 2.1,
                     color: AstralTheme.textSecondary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 32, height: 32)
                     .liquidGlass(in: Circle(), interactive: true)
+                    .contentShape(Circle())
             }
+            .buttonStyle(PressableOrbStyle())
             .accessibilityLabel(Text(L("chat.sessions", "Chat")))
         }
     }
@@ -948,15 +971,7 @@ struct ChatView: View {
 
     private func sessionRow(_ session: AgentSession) -> some View {
         let isActive = session.id == env.sessionStore.activeSession?.id
-        return Button {
-            env.sessionStore.select(session)
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
-                showSidebar = false
-            }
-        } label: {
-            sessionRowLabel(session, isActive: isActive)
-        }
-        .buttonStyle(.plain)
+        return sessionRowLabel(session, isActive: isActive)
     }
 
     @ViewBuilder
@@ -973,22 +988,33 @@ struct ChatView: View {
 
     private func sessionRowContent(_ session: AgentSession, isActive: Bool) -> some View {
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(session.title.isEmpty ? L("chat.untitled", "Chat") : session.title)
-                    .font(AstralTheme.body(14).weight(isActive ? .semibold : .regular))
-                    .foregroundStyle(AstralTheme.textPrimary)
-                    .lineLimit(1)
+            Button {
+                env.sessionStore.select(session)
+                withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                    showSidebar = false
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(session.title.isEmpty ? L("chat.untitled", "Chat") : session.title)
+                            .font(AstralTheme.body(14).weight(isActive ? .semibold : .regular))
+                            .foregroundStyle(AstralTheme.textPrimary)
+                            .lineLimit(1)
 
-                Text(Self.relativeDate(session.createdAt))
-                    .font(AstralTheme.body(11))
-                    .foregroundStyle(AstralTheme.textSecondary)
+                        Text(Self.relativeDate(session.createdAt, localeCode: language.effectiveCode))
+                            .font(AstralTheme.body(11))
+                            .foregroundStyle(AstralTheme.textSecondary)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if session.isBusy {
+                        ActivityOrb(color: AstralTheme.orbGreen, size: 12)
+                    }
+                }
+                .contentShape(Rectangle())
             }
-
-            Spacer(minLength: 4)
-
-            if session.isBusy {
-                ActivityOrb(color: AstralTheme.orbGreen, size: 12)
-            }
+            .buttonStyle(.plain)
 
             Button(role: .destructive) {
                 env.sessionStore.delete(session)
@@ -998,9 +1024,10 @@ struct ChatView: View {
                     size: 13,
                     strokeWidth: 2.0,
                     color: AstralTheme.textSecondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                    .frame(width: 30, height: 30)
+                    .contentShape(Circle())
             }
+            .buttonStyle(PressableOrbStyle())
             .accessibilityLabel(Text(String(format: L("chat.deleteChat", "Chat"), session.title)))
         }
         .padding(.horizontal, 12)
@@ -1075,10 +1102,10 @@ struct ChatView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: true)
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableOrbStyle())
     }
 
     private func sectionAstralIcon(for section: AppTab) -> String {
@@ -1138,8 +1165,9 @@ struct ChatView: View {
         session.send(prompt, images: images, videos: videos, attachments: attachments)
     }
 
-    private static func relativeDate(_ date: Date) -> String {
+    private static func relativeDate(_ date: Date, localeCode: String = LocalizationManager.shared.effectiveCode) -> String {
         let formatter = RelativeDateTimeFormatter()
+        formatter.locale = Locale(identifier: localeCode)
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: date, relativeTo: Date())
     }
@@ -1187,7 +1215,7 @@ private struct TurnStatusStrip: View {
         .liquidGlass(
             in: RoundedRectangle(cornerRadius: 18, style: .continuous),
             tint: AstralTheme.actionFill.opacity(0.05),
-            interactive: true)
+            interactive: false)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.top, 6)
@@ -1235,6 +1263,7 @@ private struct StatusOrb: View {
 private struct TaskBoardStrip: View {
     @ObservedObject var board: AgentTaskBoard
 
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var collapsed = false
 
     private var progress: Double {
@@ -1258,8 +1287,8 @@ private struct TaskBoardStrip: View {
                             .padding(.horizontal, 9)
                             .padding(.vertical, 3.5)
                             .liquidCapsule(
-                                tint: AstralTheme.actionFill.opacity(0.16),
-                                interactive: true)
+                                tint: AstralTheme.actionFill.opacity(0.14),
+                                interactive: false)
 
                         AIcon(
                             AstralIcons.todo,
@@ -1278,7 +1307,7 @@ private struct TaskBoardStrip: View {
                             size: 12,
                             strokeWidth: 2.3,
                             color: AstralTheme.textSecondary)
-                            .rotationEffect(.degrees(collapsed ? -90 : 0))
+                            .rotationEffect(.degrees(collapsed ? (layoutDirection == .rightToLeft ? 90 : -90) : 0))
                     }
 
                     if !collapsed {
@@ -1286,6 +1315,7 @@ private struct TaskBoardStrip: View {
                             .padding(.top, 2)
                     }
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -1305,7 +1335,7 @@ private struct TaskBoardStrip: View {
         .liquidGlass(
             in: RoundedRectangle(cornerRadius: 22, style: .continuous),
             tint: AstralTheme.actionFill.opacity(0.06),
-            interactive: true)
+            interactive: false)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .animation(.spring(response: 0.38, dampingFraction: 0.84), value: board.tasks)
     }
@@ -1366,7 +1396,7 @@ private struct ToolsDroppedBanner: View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(red: 0.95, green: 0.72, blue: 0.28))
+                .foregroundStyle(AstralTheme.warning)
 
             Text(message)
                 .font(AstralTheme.body(12.5))

@@ -62,8 +62,9 @@ enum AgentExecutor {
                 continue
             }
 
-            // Group CONSECUTIVE parallelizable pending steps into one batch.
-            if step.parallelizable, index + 1 < workingPlan.steps.count {
+            // Group CONSECUTIVE parallelizable pending steps into one batch when enabled.
+            let allowParallel = UserDefaults.standard.object(forKey: "astral.allowParallel") as? Bool ?? true
+            if allowParallel, step.parallelizable, index + 1 < workingPlan.steps.count {
                 var batchIndices: [Int] = [index]
                 var scan = index + 1
                 while scan < workingPlan.steps.count,
@@ -151,6 +152,10 @@ enum AgentExecutor {
 
     // MARK: Step runner
 
+    private static let videoProducingTools: Set<String> = [
+        "exec", "send_video", "run_python", "cloud_exec",
+    ]
+
     private static func runStep(
         step: PlanStep,
         stepNumber: Int,
@@ -177,6 +182,7 @@ enum AgentExecutor {
         let specs = toolRegistry.specs()
         let sessionInfo = SessionInfo(sessionID: sessionID, goal: goal)
         var blockedRetried = false
+        var callRepeatCounts: [String: Int] = [:]
 
         var lastNarration = ""
         for round in 0..<maxStepRounds {
@@ -188,17 +194,21 @@ enum AgentExecutor {
                 switch event {
                 case .textDelta(let delta):
                     accumulated += delta
-                    callbacks.onStreaming(accumulated)
+                    let looksLikeTool = accumulated.contains("ASTRAL_TOOL")
+                        || accumulated.contains("<tool_call>")
+                        || accumulated.contains("<|tool_call|>")
+                    callbacks.onStreaming(looksLikeTool ? "" : TextToolProtocol.cleanVisibleText(accumulated))
                 case .toolCalls(let calls):
-                    pendingCalls = calls
+                    pendingCalls.append(contentsOf: calls)
                 case .toolsDropped:
                     break
                 case .finished:
                     break
                 }
             }
-            if !accumulated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                lastNarration = accumulated
+            let cleanedAccumulated = TextToolProtocol.cleanVisibleText(accumulated)
+            if !cleanedAccumulated.isEmpty {
+                lastNarration = cleanedAccumulated
             }
 
             if pendingCalls.isEmpty {
@@ -215,15 +225,44 @@ enum AgentExecutor {
                 messages.append(assistantMessage)
                 callbacks.onMessage(assistantMessage)
 
+                // Check for repeated identical calls before dispatching (Antigravity loop-breaker).
+                var blockedFlags: [Bool] = []
                 for call in pendingCalls {
-                    let result = await toolRegistry.execute(
-                        call: call, session: sessionInfo, isSubAgent: false)
+                    let sig = "\(call.name)|\(call.arguments)"
+                    callRepeatCounts[sig, default: 0] += 1
+                    blockedFlags.append(callRepeatCounts[sig, default: 0] >= 3)
+                }
+
+                let results = await withTaskGroup(of: (Int, ToolResult).self) { group in
+                    for (index, call) in pendingCalls.enumerated() {
+                        let isBlocked = blockedFlags[index]
+                        group.addTask { [toolRegistry] in
+                            if isBlocked {
+                                return (index, ToolResult(
+                                    content: "Loop guard: '\(call.name)' was already called with identical arguments. Do not repeat it; try a different approach or conclude with STEP_COMPLETE: / STEP_BLOCKED:.",
+                                    isError: true))
+                            }
+                            let result = await toolRegistry.execute(
+                                call: call, session: sessionInfo, isSubAgent: false)
+                            return (index, result)
+                        }
+                    }
+                    var collected: [(Int, ToolResult)] = []
+                    for await pair in group {
+                        collected.append(pair)
+                    }
+                    return collected.sorted { $0.0 < $1.0 }.map(\.1)
+                }
+
+                for (call, result) in zip(pendingCalls, results) {
                     var deliveredImages: [MessageImage]?
                     if call.name == BrowserScreenshotTool.toolName,
                        let capture = ScreenCaptureDelivery.take(callID: call.id) {
                         deliveredImages = [capture]
                     }
-                    let deliveredVideos = VideoDelivery.take(callID: call.id)
+                    let deliveredVideos = videoProducingTools.contains(call.name)
+                        ? VideoDelivery.take(callID: call.id)
+                        : nil
                     let toolMessage = ChatMessage(
                         role: .tool,
                         content: result.content,
@@ -240,9 +279,9 @@ enum AgentExecutor {
             // Finished without tool calls: inspect the completion markers.
             if let completeRange = accumulated.range(
                 of: "STEP_COMPLETE:", options: .caseInsensitive) {
-                let summary = String(accumulated[completeRange.upperBound...])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                current.result = summary.isEmpty ? accumulated : summary
+                let summary = TextToolProtocol.cleanVisibleText(
+                    String(accumulated[completeRange.upperBound...]))
+                current.result = summary.isEmpty ? cleanedAccumulated : summary
                 current.status = .done
                 callbacks.onStreaming("")
                 return (current, messages)
@@ -250,8 +289,8 @@ enum AgentExecutor {
 
             if let blockedRange = accumulated.range(
                 of: "STEP_BLOCKED:", options: .caseInsensitive) {
-                let reason = String(accumulated[blockedRange.upperBound...])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let reason = TextToolProtocol.cleanVisibleText(
+                    String(accumulated[blockedRange.upperBound...]))
                 if !blockedRetried {
                     blockedRetried = true
                     messages.append(ChatMessage.assistant(accumulated))
@@ -259,19 +298,18 @@ enum AgentExecutor {
                         ChatMessage.user("That approach failed. Try an alternative approach for this step."))
                     continue
                 }
-                current.result = reason.isEmpty ? accumulated : reason
+                current.result = reason.isEmpty ? cleanedAccumulated : reason
                 current.status = .failed
                 callbacks.onStreaming("")
                 return (current, messages)
             }
 
             if round == maxStepRounds - 1 {
-                let trimmed = accumulated.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
+                if cleanedAccumulated.isEmpty {
                     current.result = "The step finished without producing output."
                     current.status = .failed
                 } else {
-                    current.result = accumulated
+                    current.result = cleanedAccumulated
                     current.status = .done
                 }
                 callbacks.onStreaming("")
@@ -285,9 +323,9 @@ enum AgentExecutor {
 
         let trimmedNarration = lastNarration.trimmingCharacters(in: .whitespacesAndNewlines)
         current.result = trimmedNarration.isEmpty
-            ? "The step completed its work."
+            ? "The step reached its round limit without producing output."
             : trimmedNarration
-        current.status = .done
+        current.status = trimmedNarration.isEmpty ? .failed : .done
         callbacks.onStreaming("")
         return (current, messages)
     }

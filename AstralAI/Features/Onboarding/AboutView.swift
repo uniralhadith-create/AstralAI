@@ -7,7 +7,7 @@ struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "5.0.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "9.1.0"
     }
 
     init() {}
@@ -29,10 +29,12 @@ struct AboutView: View {
             .padding(.vertical, AstralTheme.Spacings.l)
         }
         .background(AstralTheme.background.ignoresSafeArea())
+        .navigationTitle(L("settings.about", "Settings"))
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                GlassBackButton {
+                GlassBackButton(inToolbar: true) {
                     dismiss()
                 }
             }
@@ -47,7 +49,7 @@ struct AboutView: View {
                 Circle()
                     .fill(AstralTheme.actionFill.opacity(0.06))
                     .frame(width: 88, height: 88)
-                    .liquidGlass(in: Circle(), interactive: true)
+                    .liquidGlass(in: Circle(), interactive: false)
                 Image("AstralMark")
                     .resizable()
                     .interpolation(.high)

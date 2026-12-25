@@ -10,29 +10,47 @@ import SwiftUI
 public struct GlassBackButton: View {
     var action: () -> Void
     var size: CGFloat = 34
+    var inToolbar: Bool = false
 
     @Environment(\.layoutDirection) private var layoutDirection
 
-    public init(size: CGFloat = 34, action: @escaping () -> Void) {
+    public init(size: CGFloat = 34, inToolbar: Bool = false, action: @escaping () -> Void) {
         self.size = size
+        self.inToolbar = inToolbar
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            AIcon(
-                AstralIcons.back,
-                size: size * 0.46,
-                strokeWidth: 2.4,
-                color: AstralTheme.textPrimary)
-                .frame(width: size, height: size)
-                .liquidGlass(in: Circle(), interactive: true)
-                .contentShape(Circle())
-                // Mirror the arrow in RTL so it always points "back".
-                .scaleEffect(x: layoutDirection == .rightToLeft ? -1 : 1, y: 1)
+            buttonLabel
         }
         .buttonStyle(PressableOrbStyle())
         .accessibilityLabel(Text(L("common.back", "Shared")))
+    }
+
+    @ViewBuilder
+    private var buttonLabel: some View {
+        let icon = AIcon(
+            AstralIcons.back,
+            size: size * 0.46,
+            strokeWidth: 2.4,
+            color: AstralTheme.textPrimary)
+            // Mirror ONLY the arrow glyph in RTL so the glass lighting stays consistent.
+            .scaleEffect(x: layoutDirection == .rightToLeft ? -1 : 1, y: 1)
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), inToolbar {
+            // iOS 26 navigation bars wrap ToolbarItem buttons in native Liquid Glass
+            // automatically — drawing a second .liquidGlass orb inside creates double chrome.
+            icon
+        } else {
+            icon.liquidGlass(in: Circle(), interactive: true)
+        }
+        #else
+        icon.liquidGlass(in: Circle(), interactive: true)
+        #endif
     }
 }
 
@@ -44,25 +62,41 @@ public struct GlassBackButton: View {
 public struct GlassCloseButton: View {
     var action: () -> Void
     var size: CGFloat = 34
+    var inToolbar: Bool = false
 
-    public init(size: CGFloat = 34, action: @escaping () -> Void) {
+    public init(size: CGFloat = 34, inToolbar: Bool = false, action: @escaping () -> Void) {
         self.size = size
+        self.inToolbar = inToolbar
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
-            AIcon(
-                AstralIcons.close,
-                size: size * 0.42,
-                strokeWidth: 2.4,
-                color: AstralTheme.textPrimary)
-                .frame(width: size, height: size)
-                .liquidGlass(in: Circle(), interactive: true)
-                .contentShape(Circle())
+            buttonLabel
         }
         .buttonStyle(PressableOrbStyle())
         .accessibilityLabel(Text(L("common.close", "Shared")))
+    }
+
+    @ViewBuilder
+    private var buttonLabel: some View {
+        let icon = AIcon(
+            AstralIcons.close,
+            size: size * 0.42,
+            strokeWidth: 2.4,
+            color: AstralTheme.textPrimary)
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *), inToolbar {
+            icon
+        } else {
+            icon.liquidGlass(in: Circle(), interactive: true)
+        }
+        #else
+        icon.liquidGlass(in: Circle(), interactive: true)
+        #endif
     }
 }
 

@@ -87,7 +87,7 @@ private struct BrowserContent: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .liquidGlass(in: Capsule(), interactive: true)
+            .liquidGlass(in: Capsule(), interactive: false)
 
             if browser.agentMode {
                 agentIndicator
@@ -109,7 +109,9 @@ private struct BrowserContent: View {
         accessibilityKey: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
+        let shouldMirror = (icon == AstralIcons.back || icon == AstralIcons.forward)
+            && language.layoutDirection == .rightToLeft
+        return Button(action: action) {
             AIcon(
                 icon,
                 size: 15,
@@ -117,10 +119,12 @@ private struct BrowserContent: View {
                 color: enabled
                     ? AstralTheme.textPrimary
                     : AstralTheme.textSecondary.opacity(0.35))
+                .scaleEffect(x: shouldMirror ? -1 : 1, y: 1)
                 .frame(width: 34, height: 34)
                 .liquidGlass(in: Circle(), interactive: enabled)
+                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableOrbStyle())
         .disabled(!enabled)
         .accessibilityLabel(L(accessibilityKey, "Browser"))
     }

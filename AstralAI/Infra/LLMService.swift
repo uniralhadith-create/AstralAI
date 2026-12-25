@@ -50,7 +50,7 @@ final class LLMService: LLMProviding {
 
                     // AWS Bedrock: native Converse streaming with SigV4.
                     if config.protocolKind == .bedrock {
-                        let client = try Self.bedrockClient(config: config, apiKey: apiKey)
+                        let client = try Self.bedrockClient(config: config, apiKey: apiKey, model: model)
                         for try await event in client.streamChat(
                             messages: messages,
                             tools: tools,
@@ -102,7 +102,7 @@ final class LLMService: LLMProviding {
         let apiKey = Self.storedKey(for: config)
 
         if config.protocolKind == .bedrock {
-            let client = try Self.bedrockClient(config: config, apiKey: apiKey)
+            let client = try Self.bedrockClient(config: config, apiKey: apiKey, model: model)
             let (text, _) = try await client.converse(
                 messages: messages, tools: nil, session: session)
             guard !text.isEmpty else { throw LLMError.badResponse("Empty completion") }
@@ -489,14 +489,19 @@ final class LLMService: LLMProviding {
     }
 
     /// Builds a ready-to-use Bedrock client from the provider config.
-    static func bedrockClient(config: ProviderConfig, apiKey: String?) throws -> BedrockClient {
+    static func bedrockClient(
+        config: ProviderConfig,
+        apiKey: String?,
+        model: String? = nil
+    ) throws -> BedrockClient {
         let credentials = try bedrockCredentials(config: config, apiKey: apiKey)
-        guard !config.mainModel.isEmpty else {
+        let resolvedModel = (model?.isEmpty == false ? model! : config.mainModel)
+        guard !resolvedModel.isEmpty else {
             throw LLMError.badResponse("Select a Bedrock model first")
         }
         return BedrockClient(
             region: credentials.region,
-            modelID: config.mainModel,
+            modelID: resolvedModel,
             accessKey: credentials.access,
             secretKey: credentials.secret,
             temperature: config.temperature,

@@ -22,6 +22,8 @@ struct RootView: View {
 
             // The one permanent surface: chat.
             ChatView()
+                .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
         // Sections ride above the chat as Apple-style sheets.
         .sheet(item: $env.presentedSection) { section in
@@ -33,13 +35,14 @@ struct RootView: View {
             .environment(\.layoutDirection, language.layoutDirection)
             .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
-        // The astra-os terminal — the user's window into the agent's
+        // The astra-os workspace console — the user's window into the agent's
         // work environment.
         .sheet(isPresented: $env.showTerminal) {
             TerminalView()
                 .environmentObject(env)
                 .environmentObject(language)
                 .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
         // V4.6.0 Quick Launch — the Action Button overlay (astral://quick).
         .fullScreenCover(isPresented: $env.showQuickLaunch) {

@@ -108,33 +108,35 @@ final class AgentSession: ObservableObject, Identifiable {
 
     var onPersist: (() -> Void)?
     private var runTask: Task<Void, Never>?
+    private var workStripDismissTask: Task<Void, Never>?
     private var turnBackgroundTaskID: UIBackgroundTaskIdentifier = .invalid
     private var turnStartedAt: Date?
 
     private static let busyPhases: Set<SessionPhase> = [.planning, .responding, .executing, .merging]
 
+    private static let videoProducingTools: Set<String> = [
+        "exec", "send_video", "run_python", "cloud_exec",
+    ]
+
     /// The chat-mode system prompt — identity strictly "Astral AI".
     private static let chatSystemPrompt =
-        "You are Astral AI, an elite autonomous AI agent and expert Linux systems architect running on iOS inside astra-os — "
-        + "your own persistent, private Linux workstation environment on the user's device. "
+        "You are Astral AI, an elite autonomous AI agent and expert software & systems engineer running on iOS inside astra-os — "
+        + "your own persistent, private workspace environment on the user's device. "
         + "IDENTITY RULE: Your name and identity is strictly 'Astral AI' (created by Tariq El-Fares / UNIRAL). "
         + "Never append version numbers (such as V5, V5.0, etc.) to your name when introducing yourself or replying to the user. "
         + "Answer the user directly, thoroughly, and in beautifully structured Markdown (using headings, tables, task lists, callouts, and syntax-highlighted code blocks where appropriate), in the user's own language "
         + "(Arabic request → Arabic answer, English request → English answer). "
-                + "\n\nYOUR LINUX WORKSTATION (astra-os · Powered by Official Ubuntu Base 24.04.2 LTS (Noble Numbat · arm64 / aarch64), Kernel 6.12.0-28-generic-arm64): "
-        + "a REAL Linux FHS system rooted at /home/astral (with /boot/gentoo, /boot/gentoo_nolsa, /boot/gentoo.igz, /boot/System.map-6.18.52-gentoo-alpha, /etc/aboot.conf, /mnt/cdrom/image.squashfs, /etc/portage/make.conf, /var, /tmp, /proc, /dev, /usr) — persistent between "
-        + "chats, visible to the user in the Files tab and a live terminal. You operate as root (uid=0) with full shell power: " 
-        + "pipes (cmd | cmd), chaining (cmd && cmd; cmd || fallback), environment variables ($VAR / export), and redirection (>, >>) all work "
-        + "like a real computer. Commands (75+): ls, ll, cd, pwd, cat, echo, printf, mkdir, rmdir, touch, rm, cp, mv, ln, grep, "
+        + "\n\nYOUR LOCAL WORKSPACE (astra-os · Ubuntu Base 24.04.2 LTS arm64): "
+        + "a persistent sandbox rooted at /home/astral (with /tmp, /etc, /var, /proc) shared with the user in the Files and Workspace tabs. You operate as root (uid=0) with full shell power: "
+        + "pipes (cmd | cmd), chaining (cmd && cmd; cmd || fallback), environment variables ($VAR / export), and redirection (>, >>) all work cleanly. "
+        + "Commands include: ls, ll, cd, pwd, cat, echo, printf, mkdir, rmdir, touch, rm, cp, mv, ln, grep, "
         + "find, wc, head, tail, tree, sed, awk, jq (JSON query & formatting), xargs, tee, stat, file, du, sort, uniq, cut, tr, rev, diff, seq, column, paste, bc, expr, xxd, hexdump, base64, "
-        + "md5sum, shasum, sha256sum, chmod, chown, basename, dirname, realpath, env, export, unset, df, free, ps, top, lscpu, nproc, uptime, hostname, id, neofetch, which, sleep, date, uname, whoami, "
-                + "dmesg (Linux Alpha 6.18.52 kernel ring buffer), lsmod, modprobe, sysctl, aboot (SRM bootloader control & kernel slot switching), rc-status, rc-service (OpenRC init), emerge/equery/eselect (Gentoo Portage), lsblk, blkid, mount, unsquashfs, isoinfo, alpha-iso (status | probe-drive | extract-kernel | mount), readelf, objdump, gcc / alpha-unknown-linux-gnu-gcc, "
-        + "systemctl, service, crontab, lsof, netstat, ss, history, apt (update/install/list), git (init/status/add/commit/log/clone), zip, unzip, tar, sqlite3 (real SQLite database engine), " 
+        + "md5sum, shasum, sha256sum, chmod, chown, basename, dirname, realpath, env, export, unset, df, free, ps, lscpu, nproc, uptime, hostname, id, neofetch, which, sleep, date, uname, whoami, "
+        + "apt, dpkg, lsb_release, ufw, journalctl, git (init/status/add/commit/log/clone), zip, unzip, tar, sqlite3 (real SQLite database engine), "
         + "ffmpeg (synthesize/process real H.264 .mp4 videos in workspace), ffprobe (inspect video/media streams), yt-dlp (download web videos to workspace), "
         + "curl (full HTTP client with -X, -H, -d, -I, -o), wget (-O), ping, dig, ifconfig/ip, search (live web search), python3 "
-        + "(REAL CPython 3.12 with automatic bidirectional workspace file sync — scripts or -c code), node (REAL JavaScript with fs module synced to /home/astral), pip install. You also have "
-        + "run_python, run_javascript, and send_video. The user watches every command you run in the Astra Computer bar and live terminal "
-        + "view — work there with complete mastery like an expert Claude Code / Manus engineer.\n\n"
+        + "(real CPython 3.12 with automatic bidirectional workspace file sync — scripts or -c code), node (real JavaScript with fs module synced to /home/astral), pip install. You also have "
+        + "run_python, run_javascript, and send_video. The user sees your live activity cleanly in the Workspace sheet.\n\n"
         + "VIDEOS & MEDIA IN WORKSPACE: You can send, download, and generate real .mp4 videos and save them in the Workspace (under Videos/) using the send_video tool or the ffmpeg / yt-dlp shell commands! "
         + "When the user asks to DOWNLOAD a video from a URL, call send_video(url: ...) or yt-dlp. NEVER generate a fake programmatic/explainer video if a download fails; tell the user honestly if the URL is a webpage rather than a direct video file and suggest configuring the Video Downloader API connector. Also use connected plugins (github_api, telegram_bot, mcp_call, plugin_call) whenever relevant.\n\n"
         + "CLOUD LINUX — FULL ROOT: when the cloud_exec tool is available, the user connected a "
@@ -312,21 +314,23 @@ final class AgentSession: ObservableObject, Identifiable {
             }
 
             let lowered = attachment.name.lowercased()
-            if lowered.hasSuffix(".skill")
-                || lowered.hasSuffix(".skill.skill")
-                || lowered.hasSuffix(".json") {
-                installSkillAttachment(attachment)
+            if lowered.hasSuffix(".skill") || lowered.hasSuffix(".skill.skill") {
+                installSkillAttachment(attachment, silentOnFailure: false)
+            } else if lowered.hasSuffix(".json") {
+                installSkillAttachment(attachment, silentOnFailure: true)
             }
         }
         NotificationCenter.default.post(name: .sandboxDidChange, object: nil)
     }
 
-    private func installSkillAttachment(_ attachment: MessageAttachment) {
+    private func installSkillAttachment(_ attachment: MessageAttachment, silentOnFailure: Bool) {
         let data = Data(attachment.text.utf8)
         guard let skills = try? SkillStore.shared.importFromData(data),
               !skills.isEmpty else {
-            messages.append(ChatMessage.assistant(
-                L("agent.skillInstallFailed", "Agent")))
+            if !silentOnFailure {
+                messages.append(ChatMessage.assistant(
+                    L("agent.skillInstallFailed", "Agent")))
+            }
             return
         }
         let names = skills.map(\.name).joined(separator: ", ")
@@ -355,6 +359,8 @@ final class AgentSession: ObservableObject, Identifiable {
     }
 
     func cancel() {
+        workStripDismissTask?.cancel()
+        workStripDismissTask = nil
         runTask?.cancel()
         runTask = nil
         phase = .cancelled
@@ -362,14 +368,16 @@ final class AgentSession: ObservableObject, Identifiable {
         turnStatus = nil
         system?.endLiveActivity(success: false)
         endTurnBackgroundTask()
+        E2BComputer.shared.shutdownAfterTurn()
         scheduleWorkStripDismiss()
         onPersist?()
     }
 
     private func scheduleWorkStripDismiss() {
-        Task { @MainActor [weak self] in
+        workStripDismissTask?.cancel()
+        workStripDismissTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_200_000_000)
-            guard let self, !self.isBusy else { return }
+            guard !Task.isCancelled, let self, !self.isBusy else { return }
             self.subAgents = []
             self.plan = nil
             AgentTaskBoard.shared.clear()
@@ -386,6 +394,8 @@ final class AgentSession: ObservableObject, Identifiable {
         attachments: [MessageAttachment] = [],
         agentMode: Bool? = nil
     ) {
+        workStripDismissTask?.cancel()
+        workStripDismissTask = nil
         let mode = agentMode
             ?? (UserDefaults.standard.object(forKey: "astral.agentMode") as? Bool ?? false)
 
@@ -543,6 +553,7 @@ final class AgentSession: ObservableObject, Identifiable {
             turnStatus = nil
             system?.endLiveActivity(success: false)
             endTurnBackgroundTask()
+            E2BComputer.shared.shutdownAfterTurn()
             scheduleWorkStripDismiss()
             onPersist?()
             return
@@ -583,6 +594,27 @@ final class AgentSession: ObservableObject, Identifiable {
         onPersist?()
     }
 
+    /// Compacts oversized tool outputs from earlier rounds so multi-step agent
+    /// sessions stay well inside context limits without losing recent evidence.
+    private static func compactOlderToolOutputs(in messages: inout [ChatMessage]) {
+        guard messages.count > 16 else { return }
+        let cutoff = messages.count - 8
+        for i in 1..<cutoff {
+            if messages[i].role == .tool, messages[i].content.count > 1_200 {
+                let head = String(messages[i].content.prefix(900))
+                messages[i] = ChatMessage(
+                    id: messages[i].id,
+                    role: .tool,
+                    content: head + "\n… [earlier tool output compacted]",
+                    toolCallId: messages[i].toolCallId,
+                    name: messages[i].name,
+                    images: messages[i].images,
+                    videos: messages[i].videos,
+                    timestamp: messages[i].timestamp)
+            }
+        }
+    }
+
     private func runChatTurn(_ turn: PendingTurn, planPinned: ExecutionPlan? = nil) async {
         if let planPinned {
             plan = planPinned
@@ -605,11 +637,13 @@ final class AgentSession: ObservableObject, Identifiable {
         var callRepeatCounts: [String: Int] = [:]
 
         do {
-            for round in 0..<20 {
+            for round in 0..<35 {
                 if Task.isCancelled { throw CancellationError() }
 
-                if round == 17 {
-                    working.append(ChatMessage.system("You are near the step limit. Stop calling tools and write a clear, accurate final response summarizing what was completed and any blockers."))
+                Self.compactOlderToolOutputs(in: &working)
+
+                if round == 31 {
+                    working.append(ChatMessage.user("[System note: You are near the step limit. Wrap up remaining work and write a clear, accurate final answer summarizing what was completed and any blockers.]"))
                 }
 
                 var accumulated = ""
@@ -637,7 +671,7 @@ final class AgentSession: ObservableObject, Identifiable {
                                 progress: 0.35)
                         }
                     case .toolCalls(let calls):
-                        pendingCalls = calls
+                        pendingCalls.append(contentsOf: calls)
                     case .toolsDropped:
                         toolsWarning = L("chat.toolsDropped", "Chat")
                     case .finished:
@@ -663,7 +697,7 @@ final class AgentSession: ObservableObject, Identifiable {
                     messages.append(assistantMessage)
                     liveText = ""
 
-                    let baseProgress = min(0.45 + Double(round) * 0.08, 0.85)
+                    let baseProgress = min(0.45 + Double(round) * 0.04, 0.90)
                     if pendingCalls.count > 1 {
                         turnStatus = TurnStatus(
                             label: String(
@@ -681,21 +715,25 @@ final class AgentSession: ObservableObject, Identifiable {
                             progress: baseProgress)
                     }
 
-                    // Loop-breaker: detect repeated identical tool calls so the agent never derails
-                    var repeatedNotice: String?
+                    // Antigravity loop-breaker: block 3rd+ identical tool call so the agent pivots cleanly
+                    var blockedFlags: [Bool] = []
                     for call in pendingCalls {
                         let sig = "\(call.name)|\(call.arguments)"
                         callRepeatCounts[sig, default: 0] += 1
-                        if callRepeatCounts[sig, default: 0] >= 3 {
-                            repeatedNotice = "Loop detected: you called '\(call.name)' with identical arguments 3 times. Do NOT repeat this call. Either try a completely different approach or give the user a clear final answer now."
-                        }
+                        blockedFlags.append(callRepeatCounts[sig, default: 0] >= 3)
                     }
 
                     let results = await withTaskGroup(
                         of: (Int, ToolResult).self
                     ) { group in
                         for (index, call) in pendingCalls.enumerated() {
+                            let isBlocked = blockedFlags[index]
                             group.addTask { [toolRegistry] in
+                                if isBlocked {
+                                    return (index, ToolResult(
+                                        content: "Loop guard: '\(call.name)' was already called with identical arguments multiple times. Do NOT repeat this call — pivot to a different tool/approach or provide your final answer now.",
+                                        isError: true))
+                                }
                                 let result = await toolRegistry.execute(
                                     call: call, session: sessionInfo, isSubAgent: false)
                                 return (index, result)
@@ -714,7 +752,9 @@ final class AgentSession: ObservableObject, Identifiable {
                            let capture = ScreenCaptureDelivery.take(callID: call.id) {
                             deliveredImages = [capture]
                         }
-                        let deliveredVideos = VideoDelivery.take(callID: call.id)
+                        let deliveredVideos = Self.videoProducingTools.contains(call.name)
+                            ? VideoDelivery.take(callID: call.id)
+                            : nil
                         let toolMessage = ChatMessage(
                             role: .tool,
                             content: toolResult.content,
@@ -725,9 +765,6 @@ final class AgentSession: ObservableObject, Identifiable {
                         working.append(toolMessage)
                         messages.append(toolMessage)
                         if Task.isCancelled { throw CancellationError() }
-                    }
-                    if let repeatedNotice {
-                        working.append(ChatMessage.system(repeatedNotice))
                     }
                     onPersist?()
                     continue
@@ -813,7 +850,7 @@ final class AgentSession: ObservableObject, Identifiable {
                 self.progress = value
                 let stepTitle = self.plan?.steps.first { $0.status == .inProgress }?.title ?? ""
                 self.turnStatus = TurnStatus(
-                    label: L("la.planning", "Platform"),
+                    label: stepTitle.isEmpty ? L("la.planning", "Platform") : L("agent.runningTools", "Agent"),
                     detail: stepTitle,
                     progress: value)
                 self.onPersist?()

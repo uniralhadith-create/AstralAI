@@ -26,18 +26,18 @@ struct AgentActivityEntry: Identifiable, Equatable {
         static func kind(forTool name: String) -> Kind {
             switch name {
             case "exec": return .command
-            case "cloud_exec", "cloud_file_pull": return .command
+            case "cloud_exec", "cloud_file_pull", "cloud_file_push": return .command
             case "web_search": return .search
             case "web_fetch": return .fetch
             case "browser_open", "browser_click", "browser_type",
-                 "browser_read", "browser_scroll", "browser_back",
-                 "browser_elements": return .browser
+                 "browser_read", "browser_read_text", "browser_scroll", "browser_back",
+                 "browser_elements", "browser_list_elements", "browser_screenshot": return .browser
             case "file_write", "file_read", "file_mkdir", "file_list", "file_delete",
-                 "file_zip", "file_pdf", "project_create": return .file
+                 "file_zip", "file_pdf", "project_create", "send_video": return .file
             case "run_javascript", "run_python": return .code
             case "analyze_data": return .data
             case "update_tasks": return .taskBoard
-            case "skill_install": return .system
+            case "skill_install", "github_api", "telegram_bot", "mcp_call", "plugin_call": return .system
             case "notify_user", "create_reminder", "create_event": return .system
             default: return .other
             }

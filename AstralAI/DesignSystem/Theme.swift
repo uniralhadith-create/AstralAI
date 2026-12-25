@@ -64,10 +64,9 @@ public enum AstralTheme {
     public static let actionForeground = adaptive(0xFFFFFF, 0x0A0A0A)
     /// User chat bubble fill — monochrome.
     public static let userBubbleFill = adaptive(0xE9E9EE, 0x1E1E24)
-    /// The living work orb's green (V4.6.0) — the same green the terminal
-    /// has always used for its busy orb and running steps. One color for
-    /// every "the machine is working" signal in the app.
-    public static let orbGreen = Color(red: 0.42, green: 0.85, blue: 0.55)
+    /// The living work orb's green — rich emerald in light mode for crisp
+    /// contrast on light glass, luminous mint in dark mode.
+    public static let orbGreen = adaptive(0x1F8F4E, 0x6BD98C)
 
     // Text hierarchy
     public static let textPrimary = starlight

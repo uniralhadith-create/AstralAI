@@ -131,7 +131,7 @@ struct OnboardingView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: AstralTheme.Radius.medium, style: .continuous)
                     .stroke(
-                        selected ? AstralTheme.auroraCyan : Color.white.opacity(0.16),
+                        selected ? AstralTheme.auroraCyan : AstralTheme.separator,
                         lineWidth: selected ? 2 : 1))
         }
         .buttonStyle(.plain)
@@ -163,7 +163,7 @@ struct OnboardingView: View {
                 } label: {
                     Label(
                         L("onboarding.setupProvider", "Onboarding"),
-                        systemImage: "arrow.right.circle.fill")
+                        systemImage: "arrow.forward.circle.fill")
                 }
                 .buttonStyle(AuroraButtonStyle())
 

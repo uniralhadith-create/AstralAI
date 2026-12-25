@@ -30,13 +30,28 @@
 
 /* V3.6 — agent activity feed (English) */
 
-"sandbox.tab.agent" = "Agent";
-"sandbox.tab.shell" = "Shell";
-"sandbox.tab.desktop" = "Desktop";
+"sandbox.tab.agent" = "Activity";
+"sandbox.tab.shell" = "Console";
+"sandbox.tab.desktop" = "Workspace";
 "sandbox.tab.live" = "Live";
 "sandbox.activity.title" = "Live agent activity";
-"sandbox.activity.empty" = "Everything the agent does appears here in real time — web searches, page reads, browser actions, shell commands, files and code — like a Claude Code console. Send it a task and watch it work.";
-"sandbox.computerIdle" = "The computer is idle";
+"sandbox.activity.empty" = "Everything the agent runs appears here in real time — searches, web reads, shell commands, code and files. Send a task to watch it work.";
+"sandbox.computerIdle" = "Workspace ready";
+"sandbox.statusActive" = "Running";
+"sandbox.statusReady" = "Ready";
+"sandbox.workspace.runtimeTitle" = "Environment";
+"sandbox.workspace.quickRunTitle" = "Quick Runner";
+"sandbox.workspace.quickRunHint" = "Run a Python or shell snippet directly in your workspace.";
+"sandbox.workspace.filesTitle" = "Recent Files";
+"sandbox.workspace.filesEmpty" = "Files created by you or the agent will appear here.";
+"sandbox.workspace.openRunner" = "Open";
+"sandbox.workspace.copied" = "Path copied";
+"sandbox.workspace.save" = "Save";
+"sandbox.workspace.clearOutput" = "Clear";
+"sandbox.workspace.engineLocal" = "Local";
+"sandbox.workspace.engineCloud" = "Cloud";
+"sandbox.workspace.rootfsReady" = "System tools ready";
+"sandbox.workspace.rootfsSync" = "Sync system pack";
 
 /* Cloud terminal — English (V4.0) */
 "sandbox.tab.cloud" = "Cloud";

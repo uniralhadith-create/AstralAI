@@ -132,7 +132,7 @@ struct VideoCard: View {
                     .stroke(AstralTheme.separator, lineWidth: 1))
         }
         .padding(12)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), interactive: true)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), interactive: false)
         .onAppear {
             if player == nil, let url = resolvedURL {
                 player = AVPlayer(url: url)
@@ -152,6 +152,7 @@ struct FullScreenVideoViewer: View {
     let title: String
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var language: LocalizationManager
     @State private var player: AVPlayer?
 
     var body: some View {
@@ -186,6 +187,8 @@ struct FullScreenVideoViewer: View {
                 Spacer()
             }
         }
+        .environment(\.layoutDirection, language.layoutDirection)
+        .environment(\.locale, Locale(identifier: language.effectiveCode))
         .onAppear {
             let av = AVPlayer(url: url)
             player = av
@@ -260,7 +263,7 @@ struct ScreenshotCard: View {
             .buttonStyle(.plain)
         }
         .padding(12)
-        .liquidGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), interactive: true)
+        .liquidGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), interactive: false)
         .accessibilityLabel(Text(L("chat.screenshot.a11y", "Chat")))
         .task {
             ui = MediaStore.uiImage(image, thumbnailMax: 1000)
@@ -315,6 +318,7 @@ struct ScreenshotViewer: View {
             }
         }
         .environment(\.layoutDirection, language.layoutDirection)
+        .environment(\.locale, Locale(identifier: language.effectiveCode))
     }
 }
 
@@ -763,10 +767,11 @@ struct TurnThinkingGroup: Identifiable, Equatable {
 /// 100% clean and readable.
 struct ThinkingStepsDrawer: View {
     let group: TurnThinkingGroup
+    @EnvironmentObject private var language: LocalizationManager
     @State private var expanded = false
 
     private var isArabic: Bool {
-        LocalizationManager.shared.effectiveCode == "ar"
+        language.effectiveCode == "ar"
     }
 
     private var totalItemsCount: Int {

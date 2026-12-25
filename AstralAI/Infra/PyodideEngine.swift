@@ -24,6 +24,8 @@ final class PythonEngine: ObservableObject {
     @Published private(set) var lastOutput: String = ""
 
     private var webView: WKWebView?
+    private var isExecuting = false
+    private var executionWaiters: [CheckedContinuation<Void, Never>] = []
 
     private static let bootHTML = """
     <!doctype html>
@@ -32,6 +34,7 @@ final class PythonEngine: ObservableObject {
     <body>
     <script>
     window.__astralReady = false;
+    window.__astralBootError = null;
     window.__astralLog = [];
     window.__astralWrite = function(text, error) {
       window.__astralLog.push({t: text, e: !!error});
@@ -87,16 +90,27 @@ final class PythonEngine: ObservableObject {
         return JSON.stringify({ok: false, error: String(err && err.message ? err.message : err)});
       }
     };
+    function __loadScript(src) {
+      return new Promise(function(resolve, reject) {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = resolve;
+        s.onerror = function() { reject(new Error('Failed to load ' + src)); };
+        document.head.appendChild(s);
+      });
+    }
     (async () => {
       try {
-        importScripts("https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.js");
+        await __loadScript("https://cdn.jsdelivr.net/pyodide/v0.28.0/full/pyodide.js");
         window.pyodide = await loadPyodide({
+          indexURL: "https://cdn.jsdelivr.net/pyodide/v0.28.0/full/",
           stdout: (t) => window.__astralWrite(t, false),
           stderr: (t) => window.__astralWrite(t, true),
         });
         window.__astralReady = true;
       } catch (e) {
-        window.__astralBootError = String(e);
+        window.__astralBootError = String(e && e.message ? e.message : e);
       }
     })();
     </script>
@@ -104,6 +118,25 @@ final class PythonEngine: ObservableObject {
     """
 
     private init() {}
+
+    private func acquireExecutionLock() async {
+        if !isExecuting {
+            isExecuting = true
+            return
+        }
+        await withCheckedContinuation { continuation in
+            executionWaiters.append(continuation)
+        }
+    }
+
+    private func releaseExecutionLock() {
+        if let next = executionWaiters.first {
+            executionWaiters.removeFirst()
+            next.resume()
+        } else {
+            isExecuting = false
+        }
+    }
 
     // MARK: Public interface
 
@@ -122,6 +155,9 @@ final class PythonEngine: ObservableObject {
     ) async throws -> String {
         try await boot()
 
+        await acquireExecutionLock()
+        defer { releaseExecutionLock() }
+
         guard let webView else {
             throw LLMError.badResponse("Python engine is not available.")
         }
@@ -129,14 +165,17 @@ final class PythonEngine: ObservableObject {
         // Stage requested workspace files into the Pyodide working directory.
         for (path, content) in workspaceFiles {
             let safePath = Self.sanitizePath(path).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            let js = "window.__astralStage(\(Self.jsString(safePath)), \(Self.jsString(content)))"
-            _ = try? await evaluate(webView: webView, javascript: js, timeout: timeout)
+            _ = try? await evaluateAsync(
+                webView: webView,
+                body: "return window.__astralStage(path, content);",
+                arguments: ["path": safePath, "content": content],
+                timeout: timeout)
         }
 
-        let escaped = Self.jsString(code)
-        let resultJSON = try await evaluate(
+        let resultJSON = try await evaluateAsync(
             webView: webView,
-            javascript: "window.__astralRun(\(escaped))",
+            body: "return await window.__astralRun(code);",
+            arguments: ["code": code],
             timeout: timeout)
 
         // Collect the log.
@@ -170,7 +209,7 @@ final class PythonEngine: ObservableObject {
            let object = (try? JSONSerialization.jsonObject(with: data, options: [])) as? [String: Any] {
             if let error = object["error"] as? String {
                 output += (output.isEmpty ? "" : "\n") + "Error: \(error)"
-                await MainActor.run { lastOutput = output }
+                lastOutput = output
                 return output
             }
             if let repr = object["repr"] as? String, repr != "undefined", repr != "None" {
@@ -178,7 +217,7 @@ final class PythonEngine: ObservableObject {
             }
         }
 
-        await MainActor.run { lastOutput = output }
+        lastOutput = output
         return output
     }
 
@@ -200,8 +239,10 @@ final class PythonEngine: ObservableObject {
         switch state {
         case .ready:
             return
-        case .failed(let reason):
-            throw LLMError.badResponse("Python engine failed to start: \(reason)")
+        case .failed:
+            // Allow retrying on subsequent runs (e.g. after network returns)
+            state = .idle
+            webView = nil
         case .loading:
             while true {
                 try Task.checkCancellation()
@@ -224,7 +265,7 @@ final class PythonEngine: ObservableObject {
         webView.isOpaque = false
         self.webView = webView
 
-        webView.loadHTMLString(Self.bootHTML, baseURL: nil)
+        webView.loadHTMLString(Self.bootHTML, baseURL: URL(string: "https://cdn.jsdelivr.net/"))
 
         let deadline = Date().addingTimeInterval(180)
         while Date() < deadline {
@@ -250,6 +291,33 @@ final class PythonEngine: ObservableObject {
         try await withThrowingTaskGroup(of: String.self) { group in
             group.addTask { @MainActor in
                 let result = try await webView.evaluateJavaScript(javascript)
+                return result as? String ?? ""
+            }
+            group.addTask {
+                try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+                throw LLMError.badResponse("Python execution timed out after \(Int(timeout))s")
+            }
+            defer { group.cancelAll() }
+            guard let first = try await group.next() else {
+                throw LLMError.badResponse("Python execution returned nothing")
+            }
+            return first
+        }
+    }
+
+    private func evaluateAsync(
+        webView: WKWebView,
+        body: String,
+        arguments: [String: Any],
+        timeout: TimeInterval
+    ) async throws -> String {
+        try await withThrowingTaskGroup(of: String.self) { group in
+            group.addTask { @MainActor in
+                let result = try await webView.callAsyncJavaScript(
+                    body,
+                    arguments: arguments,
+                    in: nil,
+                    in: .page)
                 return result as? String ?? ""
             }
             group.addTask {

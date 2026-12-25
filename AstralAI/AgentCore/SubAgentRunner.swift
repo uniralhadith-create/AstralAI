@@ -151,7 +151,8 @@ enum SubAgentRunner {
         current.status = .inProgress
         current.result = ""
 
-        let systemPrompt = "You are \(name), a parallel sub-agent of Astral AI executing one independent step: \"\(step.title)\". DETAIL: \(step.detail). Use the available tools to complete exactly this step, staying within its scope. End your final reply with a line starting SUBAGENT_RESULT: followed by a concise summary of what you found or produced."
+        let basePrompt = "You are \(name), a parallel sub-agent of Astral AI executing one independent step: \"\(step.title)\". DETAIL: \(step.detail). Use the available tools to complete exactly this step, staying within its scope. End your final reply with a line starting SUBAGENT_RESULT: followed by a concise summary of what you found or produced."
+        let systemPrompt = AgentExecutor.withSkills(basePrompt)
         let userPrompt = "OVERALL GOAL: \(goal)\nCONTEXT: \(contextSummary)\n\nComplete your step now, and end with SUBAGENT_RESULT: followed by your summary."
 
         var messages = [
@@ -161,6 +162,8 @@ enum SubAgentRunner {
         let specs = toolRegistry.specs()
         let sessionInfo = SessionInfo(sessionID: sessionID, goal: goal)
         var lastText = ""
+        var callRepeatCounts: [String: Int] = [:]
+        let videoTools: Set<String> = ["exec", "send_video", "run_python", "cloud_exec"]
 
         for round in 0..<maxRounds {
             if Task.isCancelled {
@@ -180,7 +183,7 @@ enum SubAgentRunner {
                     case .textDelta(let delta):
                         accumulated += delta
                     case .toolCalls(let calls):
-                        pendingCalls = calls
+                        pendingCalls.append(contentsOf: calls)
                     case .toolsDropped:
                         break
                     case .finished:
@@ -192,21 +195,43 @@ enum SubAgentRunner {
                 current.result = "Sub-agent error: \(error.localizedDescription)"
                 return (current, name)
             }
-            lastText = accumulated
+
+            if pendingCalls.isEmpty {
+                let recovered = TextToolProtocol.parseCalls(in: accumulated)
+                if !recovered.isEmpty {
+                    pendingCalls = recovered.enumerated().map { idx, call in
+                        ToolCall(id: "sub_rec_\(round)_\(idx)", name: call.name, arguments: call.argumentsJSON)
+                    }
+                }
+            }
+
+            let cleaned = TextToolProtocol.cleanVisibleText(accumulated)
+            lastText = cleaned
 
             if !pendingCalls.isEmpty {
                 tracker.setAction(stepID: step.id, action: L("agent.runningTools", "Agent"))
                 messages.append(
                     ChatMessage(role: .assistant, content: accumulated, toolCalls: pendingCalls))
                 for call in pendingCalls {
-                    let result = await toolRegistry.execute(
-                        call: call, session: sessionInfo, isSubAgent: true)
+                    let sig = "\(call.name)|\(call.arguments)"
+                    callRepeatCounts[sig, default: 0] += 1
+                    let result: ToolResult
+                    if callRepeatCounts[sig, default: 0] >= 3 {
+                        result = ToolResult(
+                            content: "Loop guard: '\(call.name)' was already called with identical arguments. Do not repeat it; pivot or finish with SUBAGENT_RESULT:.",
+                            isError: true)
+                    } else {
+                        result = await toolRegistry.execute(
+                            call: call, session: sessionInfo, isSubAgent: true)
+                    }
                     var deliveredImages: [MessageImage]?
                     if call.name == BrowserScreenshotTool.toolName,
                        let capture = ScreenCaptureDelivery.take(callID: call.id) {
                         deliveredImages = [capture]
                     }
-                    let deliveredVideos = VideoDelivery.take(callID: call.id)
+                    let deliveredVideos = videoTools.contains(call.name)
+                        ? VideoDelivery.take(callID: call.id)
+                        : nil
                     messages.append(
                         ChatMessage(
                             role: .tool,
@@ -219,27 +244,25 @@ enum SubAgentRunner {
                 continue
             }
 
-            if let range = lastText.range(of: "SUBAGENT_RESULT:", options: .caseInsensitive) {
-                let summary = String(lastText[range.upperBound...])
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                current.result = summary.isEmpty ? lastText : summary
+            if let range = accumulated.range(of: "SUBAGENT_RESULT:", options: .caseInsensitive) {
+                let summary = TextToolProtocol.cleanVisibleText(String(accumulated[range.upperBound...]))
+                current.result = summary.isEmpty ? cleaned : summary
                 current.status = .done
                 return (current, name)
             }
 
             if round == maxRounds - 1 {
-                let trimmed = lastText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
+                if cleaned.isEmpty {
                     current.status = .failed
                     current.result = "The sub-agent produced no output."
                 } else {
                     current.status = .done
-                    current.result = trimmed
+                    current.result = cleaned
                 }
                 return (current, name)
             }
 
-            messages.append(ChatMessage.assistant(lastText))
+            messages.append(ChatMessage.assistant(accumulated))
             messages.append(
                 ChatMessage.user("Continue. Finish your step and end with SUBAGENT_RESULT: followed by a concise summary."))
         }

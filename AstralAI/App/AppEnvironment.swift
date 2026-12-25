@@ -53,6 +53,24 @@ final class AppEnvironment: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
+    /// Presents the local workspace/console sheet safely, dismissing any
+    /// active section sheet first so iOS never silently drops the presentation.
+    func presentTerminal(afterDismissingSheet: Bool = false) {
+        pendingPresentationWork?.cancel()
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        let needsDismiss = afterDismissingSheet || presentedSection != nil
+        if presentedSection != nil {
+            presentedSection = nil
+        }
+        let delay: TimeInterval = needsDismiss ? 0.32 : 0.04
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.showTerminal = true
+        }
+        pendingPresentationWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
     private init() {
         let language = LocalizationManager.shared
         self.language = language
@@ -78,6 +96,12 @@ final class AppEnvironment: ObservableObject {
         writeStatusSnapshot()
         observeSessions()
         observeSandbox()
+        language.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Sandbox bridge

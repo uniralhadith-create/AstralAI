@@ -307,54 +307,63 @@ enum VideoSynthesizer {
         let totalFrames = max(Int(clampedDuration * Double(fps)), 24)
         let loadedImages = imageURLs.compactMap { UIImage(contentsOfFile: $0.path) }
 
-        let writer = try AVAssetWriter(outputURL: targetURL, fileType: .mp4)
-        let videoSettings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height,
-        ]
-        let writerInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
-        writerInput.expectsMediaDataInRealTime = false
+        try await Task.detached(priority: .userInitiated) {
+            let writer = try AVAssetWriter(outputURL: targetURL, fileType: .mp4)
+            let videoSettings: [String: Any] = [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: width,
+                AVVideoHeightKey: height,
+            ]
+            let writerInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
+            writerInput.expectsMediaDataInRealTime = false
 
-        let sourceBufferAttributes: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32ARGB),
-            kCVPixelBufferWidthKey as String: width,
-            kCVPixelBufferHeightKey as String: height,
-        ]
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: writerInput,
-            sourcePixelBufferAttributes: sourceBufferAttributes)
+            let sourceBufferAttributes: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32ARGB),
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+                assetWriterInput: writerInput,
+                sourcePixelBufferAttributes: sourceBufferAttributes)
 
-        guard writer.canAdd(writerInput) else {
-            throw NSError(domain: "VideoSynthesizer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot add H.264 input to AVAssetWriter"])
-        }
-        writer.add(writerInput)
-        writer.startWriting()
-        writer.startSession(atSourceTime: .zero)
-
-        for frameIndex in 0..<totalFrames {
-            while !writerInput.isReadyForMoreMediaData {
-                try? await Task.sleep(nanoseconds: 5_000_000)
+            guard writer.canAdd(writerInput) else {
+                throw NSError(domain: "VideoSynthesizer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot add H.264 input to AVAssetWriter"])
             }
-            let progress = Double(frameIndex) / Double(max(totalFrames - 1, 1))
-            if let buffer = renderFrame(
-                width: width,
-                height: height,
-                progress: progress,
-                title: title,
-                subtitle: subtitle,
-                lines: lines,
-                images: loadedImages,
-                pool: adaptor.pixelBufferPool) {
-                let presentationTime = CMTime(value: CMTimeValue(frameIndex), timescale: fps)
-                adaptor.append(buffer, withPresentationTime: presentationTime)
+            writer.add(writerInput)
+            writer.startWriting()
+            writer.startSession(atSourceTime: .zero)
+
+            for frameIndex in 0..<totalFrames {
+                while !writerInput.isReadyForMoreMediaData {
+                    if Task.isCancelled || writer.status == .failed || writer.status == .cancelled {
+                        writer.cancelWriting()
+                        throw writer.error ?? CancellationError()
+                    }
+                    try await Task.sleep(nanoseconds: 5_000_000)
+                }
+                let progress = Double(frameIndex) / Double(max(totalFrames - 1, 1))
+                if let buffer = renderFrame(
+                    width: width,
+                    height: height,
+                    progress: progress,
+                    title: title,
+                    subtitle: subtitle,
+                    lines: lines,
+                    images: loadedImages,
+                    pool: adaptor.pixelBufferPool) {
+                    let presentationTime = CMTime(value: CMTimeValue(frameIndex), timescale: fps)
+                    adaptor.append(buffer, withPresentationTime: presentationTime)
+                }
             }
-        }
 
-        writerInput.markAsFinished()
-        await writer.finishWriting()
+            writerInput.markAsFinished()
+            await writer.finishWriting()
+            if writer.status == .failed, let err = writer.error {
+                throw err
+            }
+        }.value
 
-        store.list() // trigger refresh if needed
+        _ = store.list()
         WorkspaceStore.shared.refresh()
         NotificationCenter.default.post(name: .sandboxDidChange, object: nil)
 

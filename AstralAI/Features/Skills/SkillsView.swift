@@ -27,65 +27,68 @@ struct SkillsView: View {
     private static let allowedExtensions = [".skill.skill", ".skill", ".json"]
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: AstralTheme.Spacings.m) {
-                    headerSummary
+        ScrollView {
+            VStack(spacing: AstralTheme.Spacings.m) {
+                headerSummary
 
-                    activeSection
+                activeSection
 
-                    if !store.librarySkills.isEmpty {
-                        librarySection
-                    }
-
-                    addSection
-
-                    if let message {
-                        resultBanner(message)
-                    }
+                if !store.librarySkills.isEmpty {
+                    librarySection
                 }
-                .padding(.horizontal, AstralTheme.Spacings.m)
-                .padding(.vertical, AstralTheme.Spacings.m)
+
+                addSection
+
+                if let message {
+                    resultBanner(message)
+                }
             }
-            .background(AstralTheme.background)
-            .navigationTitle(L("skills.title", "Skills"))
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button {
-                            showingCreator = true
-                        } label: {
-                            Label(L("skills.create", "Skills"), systemImage: "square.and.pencil")
-                        }
-                        Button {
-                            showingImporter = true
-                        } label: {
-                            Label(L("skills.importFile", "Skills"), systemImage: "folder")
-                        }
+            .padding(.horizontal, AstralTheme.Spacings.m)
+            .padding(.vertical, AstralTheme.Spacings.m)
+        }
+        .background(AstralTheme.background.ignoresSafeArea())
+        .navigationTitle(L("skills.title", "Skills"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button {
+                        showingCreator = true
                     } label: {
-                        Image(systemName: "plus")
+                        Label(L("skills.create", "Skills"), systemImage: "square.and.pencil")
                     }
+                    Button {
+                        showingImporter = true
+                    } label: {
+                        Label(L("skills.importFile", "Skills"), systemImage: "folder")
+                    }
+                } label: {
+                    Image(systemName: "plus")
                 }
             }
-            .sheet(item: $detailSkill) { skill in
-                SkillDetailView(skill: skill)
-                    .environmentObject(language)
-            }
-            .sheet(isPresented: $showingCreator) {
-                SkillCreatorView()
-                    .environmentObject(language)
-            }
-            // UIKit document picker (via the bridge) — SwiftUI's
-            // .fileImporter silently fails to deliver picked custom-format
-            // files when presented from inside a sheet's NavigationStack.
-            .sheet(isPresented: $showingImporter) {
-                DocumentPickerSheet { urls in
-                    handleImportURLs(urls)
-                }
+        }
+        .sheet(item: $detailSkill) { skill in
+            SkillDetailView(skill: skill)
                 .environmentObject(language)
                 .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
+        }
+        .sheet(isPresented: $showingCreator) {
+            SkillCreatorView()
+                .environmentObject(language)
+                .environment(\.layoutDirection, language.layoutDirection)
+                .environment(\.locale, Locale(identifier: language.effectiveCode))
+        }
+        // UIKit document picker (via the bridge) — SwiftUI's
+        // .fileImporter silently fails to deliver picked custom-format
+        // files when presented from inside a sheet's NavigationStack.
+        .sheet(isPresented: $showingImporter) {
+            DocumentPickerSheet { urls in
+                handleImportURLs(urls)
             }
+            .environmentObject(language)
+            .environment(\.layoutDirection, language.layoutDirection)
+            .environment(\.locale, Locale(identifier: language.effectiveCode))
         }
     }
 
@@ -229,9 +232,13 @@ struct SkillsView: View {
                 message = nil
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(AstralTheme.textSecondary)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L("common.close", "Shared")))
         }
         .padding(AstralTheme.Spacings.m)
         .glassCard(cornerRadius: AstralTheme.Radius.medium, depth: .raised)
@@ -299,41 +306,44 @@ struct SkillRow: View {
     @ObservedObject private var store = SkillStore.shared
 
     var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: AstralTheme.Spacings.s) {
-                Image(systemName: skill.icon)
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(skill.isEnabled ? AstralTheme.accent : AstralTheme.textSecondary)
-                    .frame(width: 38, height: 38)
-                    .background(
-                        Circle().fill(skill.isEnabled
-                            ? AstralTheme.accent.opacity(0.12)
-                            : AstralTheme.surfaceSecondary))
+        HStack(spacing: AstralTheme.Spacings.s) {
+            Button(action: onOpen) {
+                HStack(spacing: AstralTheme.Spacings.s) {
+                    Image(systemName: skill.icon)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(skill.isEnabled ? AstralTheme.accent : AstralTheme.textSecondary)
+                        .frame(width: 38, height: 38)
+                        .background(
+                            Circle().fill(skill.isEnabled
+                                ? AstralTheme.accent.opacity(0.12)
+                                : AstralTheme.surfaceSecondary))
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(skill.displayName)
-                        .font(AstralTheme.headline(14))
-                        .foregroundStyle(AstralTheme.textPrimary)
-                        .lineLimit(1)
-                    Text(skill.displaySummary)
-                        .font(AstralTheme.body(12))
-                        .foregroundStyle(AstralTheme.textSecondary)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(skill.displayName)
+                            .font(AstralTheme.headline(14))
+                            .foregroundStyle(AstralTheme.textPrimary)
+                            .lineLimit(1)
+                        Text(skill.displaySummary)
+                            .font(AstralTheme.body(12))
+                            .foregroundStyle(AstralTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
                 }
-
-                Spacer(minLength: 4)
-
-                Toggle("", isOn: Binding(
-                    get: { skill.isEnabled },
-                    set: { _ in store.toggle(skill.id) }))
-                    .labelsHidden()
-                    .tint(AstralTheme.accent)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .glassCard(cornerRadius: AstralTheme.Radius.medium, depth: .raised)
+            .buttonStyle(.plain)
+
+            Toggle("", isOn: Binding(
+                get: { skill.isEnabled },
+                set: { _ in store.toggle(skill.id) }))
+                .labelsHidden()
+                .tint(AstralTheme.accent)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .glassCard(cornerRadius: AstralTheme.Radius.medium, depth: .raised)
     }
 }
 
@@ -367,14 +377,18 @@ struct LibrarySkillRow: View {
                     }
                     Spacer(minLength: 4)
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             Button(action: onAdd) {
                 Image(systemName: "plus.circle.fill")
-                    .font(.system(size: 22))
+                    .font(.system(size: 23))
                     .foregroundStyle(AstralTheme.accent)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Circle())
             }
+            .buttonStyle(PressableOrbStyle())
             .accessibilityLabel(Text(String(format: L("skills.addLabel", "Skills"), skill.displayName)))
         }
         .padding(.horizontal, 12)

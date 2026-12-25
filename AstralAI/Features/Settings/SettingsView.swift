@@ -12,7 +12,6 @@ struct SettingsView: View {
     @ObservedObject private var modeController = ComputerModeController.shared
     @ObservedObject private var cloud = E2BComputer.shared
 
-    @State private var selectedLanguage: AppLanguage = .system
     @State private var showingAddProvider = false
     @State private var editingProvider: ProviderConfig?
     @State private var pendingDelete: ProviderConfig?
@@ -23,49 +22,41 @@ struct SettingsView: View {
     @AppStorage("astral.autoNotify") private var autoNotify = true
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: AstralTheme.Spacings.m) {
-                    heroHeaderCard
-                    languageSection
-                    providersSection
-                    computerSection
-                    actionButtonSection
-                    behaviorSection
-                    aboutSection
-                }
-                .padding(.horizontal, AstralTheme.Spacings.m)
-                .padding(.vertical, AstralTheme.Spacings.m)
+        ScrollView {
+            VStack(spacing: AstralTheme.Spacings.m) {
+                heroHeaderCard
+                languageSection
+                providersSection
+                computerSection
+                actionButtonSection
+                behaviorSection
+                aboutSection
             }
-            .background(AstralTheme.background.ignoresSafeArea())
-            .overlay(alignment: .top) {
-                savedFeedbackPill
-            }
-            .navigationTitle(L("settings.title", "Settings"))
-            .navigationBarTitleDisplayMode(.inline)
-            .confirmationDialog(
-                L("settings.deleteProvider", "Settings"),
-                isPresented: deleteDialogBinding,
-                titleVisibility: .visible
-            ) {
-                Button(L("common.delete", "Shared"), role: .destructive) {
-                    if let target = pendingDelete {
-                        providerStore.delete(target.id)
-                    }
-                    pendingDelete = nil
-                }
-                Button(L("settings.cancel", "Settings"), role: .cancel) {
-                    pendingDelete = nil
-                }
-            } message: {
-                Text(L("settings.deleteProviderHint", "Settings"))
-            }
+            .padding(.horizontal, AstralTheme.Spacings.m)
+            .padding(.vertical, AstralTheme.Spacings.m)
         }
-        .onAppear {
-            selectedLanguage = language.language
+        .background(AstralTheme.background.ignoresSafeArea())
+        .overlay(alignment: .top) {
+            savedFeedbackPill
         }
-        .onChange(of: selectedLanguage) { _, newValue in
-            language.language = newValue
+        .navigationTitle(L("settings.title", "Settings"))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            L("settings.deleteProvider", "Settings"),
+            isPresented: deleteDialogBinding,
+            titleVisibility: .visible
+        ) {
+            Button(L("common.delete", "Shared"), role: .destructive) {
+                if let target = pendingDelete {
+                    providerStore.delete(target.id)
+                }
+                pendingDelete = nil
+            }
+            Button(L("settings.cancel", "Settings"), role: .cancel) {
+                pendingDelete = nil
+            }
+        } message: {
+            Text(L("settings.deleteProviderHint", "Settings"))
         }
         .sheet(isPresented: $showingAddProvider) {
             addProviderSheet
@@ -83,7 +74,7 @@ struct SettingsView: View {
                 Circle()
                     .fill(AstralTheme.actionFill.opacity(0.08))
                     .frame(width: 48, height: 48)
-                    .liquidGlass(in: Circle(), interactive: true)
+                    .liquidGlass(in: Circle(), interactive: false)
                 Image("AstralMark")
                     .resizable()
                     .interpolation(.high)
@@ -108,11 +99,20 @@ struct SettingsView: View {
 
     // MARK: - Language
 
+    private var languageBinding: Binding<AppLanguage> {
+        Binding(
+            get: { language.language },
+            set: { newValue in
+                guard language.language != newValue else { return }
+                language.language = newValue
+            })
+    }
+
     private var languageSection: some View {
         VStack(alignment: .leading, spacing: AstralTheme.Spacings.s) {
             SectionHeader(icon: "globe", "settings.language", table: "Settings")
 
-            Picker(L("settings.language", "Settings"), selection: $selectedLanguage) {
+            Picker(L("settings.language", "Settings"), selection: languageBinding) {
                 ForEach(AppLanguage.allCases) { option in
                     Text(option.displayName)
                         .tag(option)
@@ -215,10 +215,11 @@ struct SettingsView: View {
                     size: 15,
                     strokeWidth: 2.1,
                     color: AstralTheme.accent)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 34, height: 34)
                     .liquidGlass(in: Circle(), interactive: true)
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableOrbStyle())
             .accessibilityLabel(Text(L("settings.editProvider", "Settings")))
 
             Button(role: .destructive) {
@@ -228,19 +229,20 @@ struct SettingsView: View {
                     AstralIcons.trash,
                     size: 14,
                     strokeWidth: 2.0,
-                    color: AstralTheme.danger.opacity(0.85))
-                    .frame(width: 32, height: 32)
+                    color: AstralTheme.danger.opacity(0.9))
+                    .frame(width: 34, height: 34)
                     .liquidGlass(in: Circle(), interactive: true)
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableOrbStyle())
             .accessibilityLabel(Text(L("common.delete", "Shared")))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .liquidGlass(
             in: RoundedRectangle(cornerRadius: 15, style: .continuous),
-            tint: isActive ? AstralTheme.orbGreen.opacity(0.07) : AstralTheme.actionFill.opacity(0.03),
-            interactive: true)
+            tint: isActive ? AstralTheme.orbGreen.opacity(0.08) : AstralTheme.actionFill.opacity(0.03),
+            interactive: false)
     }
 
     // MARK: - Computer (Local astra-os + Cloud Ubuntu)

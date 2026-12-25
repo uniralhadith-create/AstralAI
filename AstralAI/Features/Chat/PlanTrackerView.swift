@@ -10,6 +10,7 @@ struct PlanTrackerView: View {
     let currentStepIndex: Int
     let progress: Double
 
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var collapsed = false
 
     private var doneCount: Int {
@@ -32,8 +33,8 @@ struct PlanTrackerView: View {
                             .padding(.horizontal, 9)
                             .padding(.vertical, 3.5)
                             .liquidCapsule(
-                                tint: AstralTheme.actionFill.opacity(0.16),
-                                interactive: true)
+                                tint: AstralTheme.actionFill.opacity(0.14),
+                                interactive: false)
 
                         SectionHeader(icon: "checklist", "chat.plan", table: "Chat")
 
@@ -42,7 +43,7 @@ struct PlanTrackerView: View {
                             size: 13,
                             strokeWidth: 2.3,
                             color: AstralTheme.textSecondary)
-                            .rotationEffect(.degrees(collapsed ? -90 : 0))
+                            .rotationEffect(.degrees(collapsed ? (layoutDirection == .rightToLeft ? 90 : -90) : 0))
                     }
 
                     if !collapsed {
@@ -50,6 +51,7 @@ struct PlanTrackerView: View {
                             .padding(.top, 2)
                     }
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -68,7 +70,7 @@ struct PlanTrackerView: View {
         .liquidGlass(
             in: RoundedRectangle(cornerRadius: 22, style: .continuous),
             tint: AstralTheme.actionFill.opacity(0.06),
-            interactive: true)
+            interactive: false)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
