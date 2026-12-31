@@ -61,27 +61,36 @@ jobs:
             -scheme AstralAI \
             -derivedDataPath build || true
 
+      - name: Sanity & Localization Check
+        run: python3 scripts/v500_sanity_check.py
+
       - name: Unit tests (with full summary)
         continue-on-error: true
         run: |
-          SIM_ID=$(xcrun simctl list devices available | grep -oE '\([0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\)' | head -1 | tr -d '() ')
+          SIM_LINE=$(xcrun simctl list devices available | grep -i "iPhone" | grep -oE '.*\([0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\)' | head -1 || true)
+          SIM_ID=$(echo "$SIM_LINE" | grep -oE '[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}' | head -1 || true)
           if [ -z "$SIM_ID" ]; then
-            echo "No simulator available - skipping tests"
+            echo "No iPhone simulator available - skipping tests"
             exit 0
           fi
-          echo "Using simulator: $SIM_ID"
+          echo "Using iPhone simulator: $SIM_LINE ($SIM_ID)"
           set -o pipefail
           xcodebuild test \
             -project AstralAI.xcodeproj \
             -scheme AstralAI \
             -destination "id=$SIM_ID" \
             -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             > test-full.log 2>&1 || TEST_FAILED=1
           echo "===== XCTEST SUMMARY ====="
-          grep -E "Test Suite|Executed [0-9]+ tests|Test Case .* (passed|failed)" test-full.log | tail -n 80 || true
+          grep -E "Test Suite|Executed [0-9]+ tests|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)" test-full.log | tail -n 120 || true
           echo "=========================="
           if [ "${TEST_FAILED:-0}" = "1" ]; then
-            echo "::warning::Some unit tests failed — check XCTEST SUMMARY above"
+            echo "===== TEST ERRORS / TAIL ====="
+            grep -E "error: |failed|Assertion|fatal error" test-full.log | tail -n 60 || true
+            tail -n 40 test-full.log || true
+            echo "=============================="
             exit 1
           fi
 
