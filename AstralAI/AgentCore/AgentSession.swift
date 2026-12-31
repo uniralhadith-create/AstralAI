@@ -82,6 +82,23 @@ struct PendingTurn {
     }
 }
 
+/// Lightweight per-session observability metrics (V9.2.0).
+public struct SessionTelemetry: Equatable {
+    public var estimatedInputTokens: Int = 0
+    public var estimatedOutputTokens: Int = 0
+    public var toolCallsCount: Int = 0
+    public var lastTurnSeconds: Double = 0
+    public var turnCount: Int = 0
+
+    public var totalTokens: Int {
+        estimatedInputTokens + estimatedOutputTokens
+    }
+
+    public static func estimateTokens(for text: String) -> Int {
+        max(1, text.count / 4)
+    }
+}
+
 // MARK: - AgentSession (Astral AI — Autonomous AI Agent & Linux Architect)
 
 @MainActor
@@ -105,6 +122,7 @@ final class AgentSession: ObservableObject, Identifiable {
     @Published private(set) var lastFailedTurn: PendingTurn?
     @Published private(set) var progress: Double = 0
     @Published private(set) var turnStatus: TurnStatus?
+    @Published private(set) var telemetry = SessionTelemetry()
 
     var onPersist: (() -> Void)?
     private var runTask: Task<Void, Never>?
@@ -363,6 +381,7 @@ final class AgentSession: ObservableObject, Identifiable {
         workStripDismissTask = nil
         runTask?.cancel()
         runTask = nil
+        ApprovalManager.shared.cancelAll()
         phase = .cancelled
         streamingText = ""
         turnStatus = nil
@@ -740,6 +759,7 @@ final class AgentSession: ObservableObject, Identifiable {
                         return collected.sorted { $0.0 < $1.0 }.map(\.1)
                     }
 
+                    telemetry.toolCallsCount += pendingCalls.count
                     for (call, toolResult) in zip(pendingCalls, results) {
                         var deliveredImages: [MessageImage]?
                         if call.name == BrowserScreenshotTool.toolName,
@@ -799,6 +819,12 @@ final class AgentSession: ObservableObject, Identifiable {
             answer = L("agent.roundLimitReached", "Agent")
         }
         messages.append(ChatMessage.assistant(answer))
+        telemetry.turnCount += 1
+        telemetry.estimatedInputTokens += SessionTelemetry.estimateTokens(for: turn.text)
+        telemetry.estimatedOutputTokens += SessionTelemetry.estimateTokens(for: answer)
+        if let started = turnStartedAt {
+            telemetry.lastTurnSeconds = max(0.1, Date().timeIntervalSince(started))
+        }
         progress = 1
         phase = .completed
         turnStatus = nil

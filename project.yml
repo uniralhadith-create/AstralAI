@@ -37,8 +37,8 @@ targets:
       path: AstralAI/Resources/Info.plist
       properties:
         CFBundleDisplayName: Astral AI
-        CFBundleShortVersionString: "9.1.0"
-        CFBundleVersion: "21"
+        CFBundleShortVersionString: "9.2.0"
+        CFBundleVersion: "22"
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
@@ -84,6 +84,8 @@ targets:
         NSRemindersFullAccessUsageDescription: "Astral AI creates reminders when you ask the agent to set them."
         NSCalendarsUsageDescription: "Astral AI creates calendar events when you ask the agent to schedule something."
         NSRemindersUsageDescription: "Astral AI creates reminders when you ask the agent to set them."
+        NSMicrophoneUsageDescription: "Astral AI uses the microphone for live Arabic and English voice dictation."
+        NSSpeechRecognitionUsageDescription: "Astral AI transcribes your voice into messages for the agent."
     entitlements:
       path: AstralAI/AstralAI.entitlements
       properties:
@@ -92,8 +94,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.uniral.astralai
-        MARKETING_VERSION: "9.1.0"
-        CURRENT_PROJECT_VERSION: "21"
+        MARKETING_VERSION: "9.2.0"
+        CURRENT_PROJECT_VERSION: "22"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SUPPORTS_MACCATALYST: "NO"
@@ -118,8 +120,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.uniral.astralai.widgets
-        MARKETING_VERSION: "9.1.0"
-        CURRENT_PROJECT_VERSION: "21"
+        MARKETING_VERSION: "9.2.0"
+        CURRENT_PROJECT_VERSION: "22"
         SKIP_INSTALL: "YES"
 
   ShareExtension:
@@ -147,8 +149,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.uniral.astralai.share
-        MARKETING_VERSION: "9.1.0"
-        CURRENT_PROJECT_VERSION: "21"
+        MARKETING_VERSION: "9.2.0"
+        CURRENT_PROJECT_VERSION: "22"
         SKIP_INSTALL: "YES"
 
   AstralAITests:

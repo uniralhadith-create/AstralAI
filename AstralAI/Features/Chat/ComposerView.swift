@@ -20,6 +20,7 @@ struct ComposerView: View {
     @EnvironmentObject private var env: AppEnvironment
     @EnvironmentObject private var language: LocalizationManager
     @ObservedObject private var skillStore = SkillStore.shared
+    @ObservedObject private var voice = VoiceController.shared
     @FocusState private var focused: Bool
 
     @State private var draft = ""
@@ -240,10 +241,41 @@ struct ComposerView: View {
 
             Spacer(minLength: 8)
 
+            if !isStreaming {
+                voiceMicButton
+            }
+
             sendControl
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    private var voiceMicButton: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            voice.toggleListening(languageCode: language.effectiveCode) { spoken in
+                draft = spoken
+            }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(voice.isListening ? AstralTheme.danger.opacity(0.16) : Color.clear)
+                    .frame(width: 36, height: 36)
+                    .liquidGlass(
+                        in: Circle(),
+                        tint: voice.isListening ? AstralTheme.danger.opacity(0.22) : .clear,
+                        interactive: true)
+                AIcon(
+                    voice.isListening ? AstralIcons.stop : AstralIcons.mic,
+                    size: voice.isListening ? 13 : 16,
+                    strokeWidth: 2.2,
+                    color: voice.isListening ? AstralTheme.danger : AstralTheme.textPrimary)
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(PressableOrbStyle())
+        .accessibilityLabel(Text(L(voice.isListening ? "voice.stop" : "voice.dictate", "Chat")))
     }
 
     // MARK: Send / stop control

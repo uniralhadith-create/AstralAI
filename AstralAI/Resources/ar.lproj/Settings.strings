@@ -124,3 +124,28 @@
 "settings.cloudKeyBundled" = "مستخدم مفتاح أسترا المدمج";
 "settings.cloudKeyCustom" = "مستخدم مفتاح E2B الخاص بيك";
 "settings.cloudAutoOff" = "الكمبيوتر السحابي بيقفل تلقائياً أول ما الوكيل يخلص الشغل، فما بيتمحرقش رصيدك وهو فاضي.";
+
+/* V9.2.0 — Intelligence, Memory, Schedules & Durable Cloud (Arabic) */
+"settings.intelligence" = "ذكاء الوكيل والأتمتة";
+"settings.requireApprovals" = "طلب موافقتي قبل الإجراءات الحساسة";
+"memory.title" = "الذاكرة طويلة المدى";
+"memory.addTitle" = "إضافة معلومة للذاكرة";
+"memory.keyPlaceholder" = "الموضوع (مثل: أسلوب_الكتابة أو مشروعي)";
+"memory.valuePlaceholder" = "ما الذي تريد أن يتذكره أسترال AI؟";
+"memory.savedTitle" = "الذكريات المحفوظة (MEMORY.md)";
+"memory.empty" = "لا توجد ذكريات محفوظة بعد. سيحفظ أسترال AI المعلومات المهمة تلقائياً أيضاً.";
+"memory.clearTitle" = "مسح كل الذكريات المحفوظة؟";
+"schedule.title" = "المهام المجدولة";
+"schedule.addTitle" = "مهمة مجدولة جديدة";
+"schedule.titlePlaceholder" = "عنوان المهمة (مثل: ملخص أخبار يومي)";
+"schedule.promptPlaceholder" = "الأمر الذي سينفّذه أسترال AI تلقائياً…";
+"schedule.cadence" = "التكرار";
+"schedule.cadence.once" = "مرة واحدة";
+"schedule.cadence.hourly" = "كل ساعة";
+"schedule.cadence.daily" = "يومياً";
+"schedule.cadence.weekly" = "أسبوعياً";
+"schedule.listTitle" = "المهام النشطة";
+"schedule.empty" = "لا توجد مهام مجدولة بعد. أضف مهمة من الأعلى أو اطلب من الوكيل جدولتها.";
+"durable.title" = "الوكيل السحابي الدائم (eve)";
+"durable.subtitle" = "اربط خادم وكيل سحابي 24/7 اختياري لتكملة المهام الطويلة حتى أثناء قفل شاشة الآيفون.";
+"durable.tokenPlaceholder" = "رمز الوصول Bearer Token (يُحفظ في Keychain)";

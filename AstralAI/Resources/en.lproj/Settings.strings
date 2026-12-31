@@ -124,3 +124,28 @@
 "settings.cloudKeyBundled" = "Using the built-in Astral key";
 "settings.cloudKeyCustom" = "Using your own E2B key";
 "settings.cloudAutoOff" = "The cloud computer powers off automatically once the agent finishes a job, so credits never burn while idle.";
+
+/* V9.2.0 — Intelligence, Memory, Schedules & Durable Cloud (English) */
+"settings.intelligence" = "Agent Intelligence";
+"settings.requireApprovals" = "Confirm risky actions before running";
+"memory.title" = "Long-Term Memory";
+"memory.addTitle" = "Add memory";
+"memory.keyPlaceholder" = "Topic (e.g. writing_style, project)";
+"memory.valuePlaceholder" = "What should Astral AI remember?";
+"memory.savedTitle" = "Saved memories (MEMORY.md)";
+"memory.empty" = "No memories saved yet. Astral AI will also remember key facts automatically.";
+"memory.clearTitle" = "Clear all saved memories?";
+"schedule.title" = "Scheduled Tasks";
+"schedule.addTitle" = "New scheduled task";
+"schedule.titlePlaceholder" = "Task title (e.g. Daily AI Brief)";
+"schedule.promptPlaceholder" = "Instruction for Astral AI to execute…";
+"schedule.cadence" = "Frequency";
+"schedule.cadence.once" = "Once";
+"schedule.cadence.hourly" = "Hourly";
+"schedule.cadence.daily" = "Daily";
+"schedule.cadence.weekly" = "Weekly";
+"schedule.listTitle" = "Active schedules";
+"schedule.empty" = "No scheduled tasks yet. Create one above or ask the agent to schedule a task.";
+"durable.title" = "Durable Cloud Runtime (eve)";
+"durable.subtitle" = "Connect an optional 24/7 cloud agent endpoint to run long tasks while your iPhone is locked.";
+"durable.tokenPlaceholder" = "Bearer token (saved in Keychain)";

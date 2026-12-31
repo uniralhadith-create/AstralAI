@@ -11,15 +11,22 @@ struct SettingsView: View {
     @EnvironmentObject private var providerStore: ProviderStore
     @ObservedObject private var modeController = ComputerModeController.shared
     @ObservedObject private var cloud = E2BComputer.shared
+    @ObservedObject private var memoryStore = MemoryStore.shared
+    @ObservedObject private var scheduleStore = ScheduleStore.shared
+    @ObservedObject private var durableRuntime = DurableCloudRuntime.shared
 
     @State private var showingAddProvider = false
     @State private var editingProvider: ProviderConfig?
     @State private var pendingDelete: ProviderConfig?
     @State private var showSavedFeedback = false
     @State private var feedbackDismissTask: Task<Void, Never>?
+    @State private var showingMemorySheet = false
+    @State private var showingScheduleSheet = false
+    @State private var showingDurableSheet = false
 
     @AppStorage("astral.allowParallel") private var allowParallel = true
     @AppStorage("astral.autoNotify") private var autoNotify = true
+    @AppStorage("astral.requireApprovals") private var requireApprovals = true
 
     var body: some View {
         ScrollView {
@@ -27,6 +34,7 @@ struct SettingsView: View {
                 heroHeaderCard
                 languageSection
                 providersSection
+                intelligenceSection
                 computerSection
                 actionButtonSection
                 behaviorSection
@@ -63,6 +71,18 @@ struct SettingsView: View {
         }
         .sheet(item: $editingProvider) { provider in
             editProviderSheet(provider)
+        }
+        .sheet(isPresented: $showingMemorySheet) {
+            MemoryManagerSheet()
+                .environmentObject(language)
+        }
+        .sheet(isPresented: $showingScheduleSheet) {
+            ScheduleManagerSheet()
+                .environmentObject(language)
+        }
+        .sheet(isPresented: $showingDurableSheet) {
+            DurableCloudSheet()
+                .environmentObject(language)
         }
     }
 
@@ -444,12 +464,111 @@ struct SettingsView: View {
                     }
                 }
                 .tint(AstralTheme.accent)
+
+                Divider().overlay(AstralTheme.separator)
+
+                Toggle(isOn: $requireApprovals) {
+                    HStack(spacing: 8) {
+                        AIcon(AstralIcons.shield, size: 14, strokeWidth: 2.1, color: AstralTheme.orbGreen)
+                        Text(L("settings.requireApprovals", "Settings"))
+                            .font(AstralTheme.body(14))
+                            .foregroundStyle(AstralTheme.textPrimary)
+                    }
+                }
+                .tint(AstralTheme.orbGreen)
             }
             .padding(12)
-            .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
         }
         .padding(AstralTheme.Spacings.m)
         .glassCard(cornerRadius: 22, depth: .panel)
+    }
+
+    // MARK: - Agent Intelligence (Memory · Schedules · Durable Cloud)
+
+    private var intelligenceSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                AIcon(AstralIcons.sparkles, size: 15, strokeWidth: 2.2, color: AstralTheme.orbGreen)
+                Text(L("settings.intelligence", "Settings"))
+                    .font(AstralTheme.headline(15))
+                    .foregroundStyle(AstralTheme.textPrimary)
+            }
+
+            VStack(spacing: 8) {
+                intelligenceRow(
+                    icon: AstralIcons.brain,
+                    tint: AstralTheme.orbGreen,
+                    title: L("memory.title", "Settings"),
+                    badge: "\(memoryStore.entries.count)") {
+                    showingMemorySheet = true
+                }
+
+                intelligenceRow(
+                    icon: AstralIcons.history,
+                    tint: AstralTheme.accent,
+                    title: L("schedule.title", "Settings"),
+                    badge: "\(scheduleStore.tasks.filter(\.isEnabled).count)") {
+                    showingScheduleSheet = true
+                }
+
+                intelligenceRow(
+                    icon: AstralIcons.cloud,
+                    tint: durableRuntime.isConfigured ? AstralTheme.orbGreen : AstralTheme.textSecondary,
+                    title: L("durable.title", "Settings"),
+                    badge: durableRuntime.isConfigured ? "ON" : nil) {
+                    showingDurableSheet = true
+                }
+            }
+        }
+        .padding(AstralTheme.Spacings.m)
+        .glassCard(cornerRadius: 22, depth: .panel)
+    }
+
+    private func intelligenceRow(
+        icon: String,
+        tint: Color,
+        title: String,
+        badge: String?,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(tint.opacity(0.14))
+                        .frame(width: 32, height: 32)
+                    AIcon(icon, size: 15, strokeWidth: 2.1, color: tint)
+                }
+
+                Text(title)
+                    .font(AstralTheme.headline(14))
+                    .foregroundStyle(AstralTheme.textPrimary)
+
+                Spacer(minLength: 6)
+
+                if let badge, !badge.isEmpty {
+                    Text(badge)
+                        .font(AstralTheme.mono(11).weight(.semibold))
+                        .foregroundStyle(AstralTheme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(AstralTheme.surfaceSecondary))
+                }
+
+                AIcon(
+                    AstralIcons.chevronForward,
+                    size: 13.5,
+                    strokeWidth: 2.2,
+                    color: AstralTheme.textSecondary)
+                    .scaleEffect(x: language.layoutDirection == .rightToLeft ? -1 : 1, y: 1)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .liquidGlass(in: RoundedRectangle(cornerRadius: 15, style: .continuous), interactive: true)
+            .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        }
+        .buttonStyle(PressableOrbStyle())
     }
 
     // MARK: - About

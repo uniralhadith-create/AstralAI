@@ -61,7 +61,7 @@ jobs:
             -scheme AstralAI \
             -derivedDataPath build || true
 
-      - name: Unit tests (non-blocking)
+      - name: Unit tests (with full summary)
         continue-on-error: true
         run: |
           SIM_ID=$(xcrun simctl list devices available | grep -oE '\([0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\)' | head -1 | tr -d '() ')
@@ -76,7 +76,14 @@ jobs:
             -scheme AstralAI \
             -destination "id=$SIM_ID" \
             -derivedDataPath build \
-            2>&1 | xcbeautify --quieter
+            > test-full.log 2>&1 || TEST_FAILED=1
+          echo "===== XCTEST SUMMARY ====="
+          grep -E "Test Suite|Executed [0-9]+ tests|Test Case .* (passed|failed)" test-full.log | tail -n 80 || true
+          echo "=========================="
+          if [ "${TEST_FAILED:-0}" = "1" ]; then
+            echo "::warning::Some unit tests failed — check XCTEST SUMMARY above"
+            exit 1
+          fi
 
       - name: Build unsigned IPA
         run: |
@@ -123,8 +130,8 @@ jobs:
             cp "UbuntuBaseStage/ubuntu-base-24.04.2-base-arm64.tar.gz" "Payload/AstralAI.app/UbuntuBase/ubuntu-base-24.04.2-base-arm64.tar.gz"
           fi
           ls -lh "Payload/AstralAI.app/UbuntuBase/" || true
-          zip -qry AstralAI-V9.1.0-unsigned.ipa Payload
-          cp AstralAI-V9.1.0-unsigned.ipa AstralAI-unsigned.ipa
+          zip -qry AstralAI-V9.2.0-unsigned.ipa Payload
+          cp AstralAI-V9.2.0-unsigned.ipa AstralAI-unsigned.ipa
           ls -lh *.ipa
 
       - name: Build ad-hoc signed IPA (fallback if unsigned failed)
@@ -144,8 +151,8 @@ jobs:
           APP="build-signed/Build/Products/Release-iphoneos/AstralAI.app"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
-          zip -qry AstralAI-V9.1.0-adhoc.ipa Payload
-          cp AstralAI-V9.1.0-adhoc.ipa AstralAI-adhoc.ipa
+          zip -qry AstralAI-V9.2.0-adhoc.ipa Payload
+          cp AstralAI-V9.2.0-adhoc.ipa AstralAI-adhoc.ipa
           ls -lh *.ipa
 
           echo "===== NATIVE GLASS CHECK (ad-hoc path) ====="
@@ -160,7 +167,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: AstralAI-V9.1.0-ipa-${{ matrix.runner }}
+          name: AstralAI-V9.2.0-ipa-${{ matrix.runner }}
           path: |
             *.ipa
           if-no-files-found: warn
@@ -173,15 +180,15 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
-            TAG="v9.1.0"
+            TAG="v9.2.0"
           fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "Release $TAG exists — uploading IPA assets only (notes preserved)"
             gh release upload "$TAG" *.ipa --clobber
           else
             gh release create "$TAG" *.ipa \
-              --title "Astral AI V9.1.0 ($TAG)" \
-              --notes "Astral AI 9.1.0 (build 21): iOS 26 Light/Dark/Tinted/Clear App Icon redesign, minimal adaptive Local Workspace UI, live language-switch navigation & RTL back-arrow fixes, Pyodide & SandboxShell fixes, and upgraded Agent Core with Google Antigravity / Gemini 2.5 presets." \
+              --title "Astral AI V9.2.0 ($TAG)" \
+              --notes "Astral AI 9.2.0 (build 22): Restored razor-sharp original App Icon (zero blur/halo in iOS 26 Light/Dark/Tinted), On-Demand Skills (skill_load), Persistent Long-Term Memory (MEMORY.md), Human-in-the-Loop Approval Cards, Session Telemetry, Scheduled Tasks + eve Durable Cloud Runtime, native Arabic/English Voice Dictation & Read Aloud, and AgentEvalTests." \
               --latest
           fi
         env:

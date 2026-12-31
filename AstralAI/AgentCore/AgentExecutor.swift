@@ -23,12 +23,20 @@ enum AgentExecutor {
 
     static let synthesisSystemPrompt = "You are Astral AI, finalizing a completed multi-step task for the user. Your identity is strictly 'Astral AI' (never add version numbers to your name). You receive the original goal and every step's result. Write the final answer in rich Markdown: open with the direct answer or summary, then key findings, details, data, and links as appropriate. If files or videos were created, add a section titled '## Deliverables' listing each file path. Match the user's language exactly (Arabic request → Arabic answer). Be complete but not bloated."
 
-    /// Appends the enabled-skills instruction block to a base system prompt.
-    /// Returns the prompt unchanged when no skills are enabled.
+    /// Appends the on-demand skills catalog and persistent user memory block to
+    /// a base system prompt so prompts stay compact while remaining aware of
+    /// enabled skills and durable user preferences.
     static func withSkills(_ base: String) -> String {
-        let block = SkillStore.shared.activePromptBlock()
-        guard !block.isEmpty else { return base }
-        return base + "\n\n" + block
+        var parts = [base]
+        let skillsBlock = SkillStore.shared.onDemandCatalogPromptBlock()
+        if !skillsBlock.isEmpty {
+            parts.append(skillsBlock)
+        }
+        let memoryBlock = MemoryStore.shared.promptBlock()
+        if !memoryBlock.isEmpty {
+            parts.append(memoryBlock)
+        }
+        return parts.joined(separator: "\n\n")
     }
 
     private static let maxStepRounds = 40

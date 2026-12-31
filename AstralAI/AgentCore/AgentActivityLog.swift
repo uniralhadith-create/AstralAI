@@ -37,7 +37,8 @@ struct AgentActivityEntry: Identifiable, Equatable {
             case "run_javascript", "run_python": return .code
             case "analyze_data": return .data
             case "update_tasks": return .taskBoard
-            case "skill_install", "github_api", "telegram_bot", "mcp_call", "plugin_call": return .system
+            case "skill_install", "skill_load", "memory_save", "memory_read", "memory_delete",
+                 "schedule_task", "github_api", "telegram_bot", "mcp_call", "plugin_call": return .system
             case "notify_user", "create_reminder", "create_event": return .system
             default: return .other
             }

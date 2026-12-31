@@ -587,6 +587,8 @@ struct AssistantCard: View {
 
                     Spacer(minLength: 4)
 
+                    SpeakMessageButton(messageID: message.id, text: displayContent)
+
                     Button {
                         UIPasteboard.general.string = displayContent
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -628,6 +630,33 @@ struct AssistantCard: View {
         } else {
             EmptyView()
         }
+    }
+}
+
+private struct SpeakMessageButton: View {
+    let messageID: UUID
+    let text: String
+
+    @ObservedObject private var voice = VoiceController.shared
+
+    private var isSpeaking: Bool {
+        voice.speakingMessageID == messageID
+    }
+
+    var body: some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            voice.toggleSpeak(messageID: messageID, text: text)
+        } label: {
+            Image(systemName: isSpeaking ? "speaker.wave.2.fill" : "speaker.wave.2")
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(isSpeaking ? AstralTheme.orbGreen : AstralTheme.textSecondary.opacity(0.75))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .liquidCapsule(tint: isSpeaking ? AstralTheme.orbGreen.opacity(0.14) : AstralTheme.actionFill.opacity(0.05))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L(isSpeaking ? "voice.stopSpeak" : "voice.speak", "Chat")))
     }
 }
 

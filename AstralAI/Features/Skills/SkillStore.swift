@@ -70,6 +70,34 @@ public final class SkillStore: ObservableObject {
         return block
     }
 
+    /// Progressive-disclosure catalog block (V9.2.0): advertises enabled
+    /// skills by slug, name, and 1-line summary so the system prompt stays
+    /// compact. The agent calls `skill_load(name: "<slug>")` to read the full
+    /// instructions only when a skill matches the user's request.
+    public func onDemandCatalogPromptBlock() -> String {
+        let enabled = snapshot().filter(\.isEnabled)
+        guard !enabled.isEmpty else { return "" }
+        var block = "AVAILABLE SKILLS (on-demand — call `skill_load` with the skill slug when relevant to load its full instructions):\n"
+        for skill in enabled {
+            let desc = skill.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+            block += "- `\(skill.slug)` (\(skill.name)): \(desc)\n"
+        }
+        return block.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Resolves an installed skill by slug or name (case-insensitive).
+    public func skill(matching query: String) -> Skill? {
+        let clean = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !clean.isEmpty else { return nil }
+        let items = snapshot()
+        if let exact = items.first(where: { $0.slug.lowercased() == clean || $0.name.lowercased() == clean }) {
+            return exact
+        }
+        return items.first(where: {
+            $0.slug.lowercased().contains(clean) || $0.name.lowercased().contains(clean)
+        })
+    }
+
     /// Thread-safe snapshot of the installed list.
     private func snapshot() -> [Skill] {
         lock.lock()

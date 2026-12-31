@@ -18,6 +18,7 @@ struct ChatView: View {
     @ObservedObject private var taskBoard = AgentTaskBoard.shared
     @ObservedObject private var connectors = ConnectorStore.shared
     @ObservedObject private var telegram = TelegramAgentService.shared
+    @ObservedObject private var approvals = ApprovalManager.shared
 
     @State private var showSidebar = false
     @State private var sidebarSearch = ""
@@ -584,6 +585,13 @@ struct ChatView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 7) {
+                    if let pending = approvals.pending {
+                        approvalCard(pending)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    if session.telemetry.turnCount > 0 && !session.isBusy {
+                        telemetryPill(session.telemetry)
+                    }
                     AstraComputerBar()
                     ComposerView(
                         isStreaming: session.isBusy,
@@ -592,11 +600,109 @@ struct ChatView: View {
                         },
                         onStop: { session.cancel() })
                 }
+                .animation(.spring(response: 0.3, dampingFraction: 0.85), value: approvals.pending?.id)
                 .padding(.horizontal, AstralTheme.Spacings.m)
                 .padding(.top, AstralTheme.Spacings.xs)
                 .padding(.bottom, AstralTheme.Spacings.xs)
             }
         }
+    }
+
+    private func approvalCard(_ approval: PendingApproval) -> some View {
+        let accent: Color = approval.risk == .destructive ? AstralTheme.danger : AstralTheme.warning
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(accent.opacity(0.16))
+                        .frame(width: 28, height: 28)
+                    AIcon(AstralIcons.shield, size: 13.5, strokeWidth: 2.2, color: accent)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L("approval.title", "Chat"))
+                        .font(AstralTheme.headline(13.5))
+                        .foregroundStyle(AstralTheme.textPrimary)
+                    Text(approval.summary)
+                        .font(AstralTheme.body(11.5))
+                        .foregroundStyle(AstralTheme.textSecondary)
+                }
+                Spacer(minLength: 4)
+                Text(approval.toolName)
+                    .font(AstralTheme.mono(10))
+                    .foregroundStyle(accent)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(accent.opacity(0.12)))
+            }
+
+            if !approval.detail.isEmpty {
+                Text(approval.detail)
+                    .font(AstralTheme.mono(11))
+                    .foregroundStyle(AstralTheme.textPrimary)
+                    .lineLimit(3)
+                    .padding(9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(AstralTheme.surfaceSecondary))
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    approvals.resolve(id: approval.id, approved: false)
+                } label: {
+                    Text(L("approval.deny", "Chat"))
+                        .font(AstralTheme.headline(13))
+                        .foregroundStyle(AstralTheme.textPrimary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(AstralTheme.surfaceSecondary))
+                }
+                .buttonStyle(PressableOrbStyle())
+
+                Button {
+                    approvals.resolve(id: approval.id, approved: true)
+                } label: {
+                    Text(L("approval.approve", "Chat"))
+                        .font(AstralTheme.headline(13))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(approval.risk == .destructive ? AstralTheme.danger : AstralTheme.orbGreen))
+                }
+                .buttonStyle(PressableOrbStyle())
+            }
+        }
+        .padding(13)
+        .liquidGlass(
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous),
+            tint: accent.opacity(0.08),
+            interactive: false)
+    }
+
+    private func telemetryPill(_ metrics: SessionTelemetry) -> some View {
+        HStack(spacing: 10) {
+            Label("\(metrics.totalTokens) tok", systemImage: "sparkles")
+            if metrics.toolCallsCount > 0 {
+                Text("·")
+                Label("\(metrics.toolCallsCount)", systemImage: "wrench")
+            }
+            if metrics.lastTurnSeconds > 0 {
+                Text("·")
+                Text(String(format: "%.1fs", metrics.lastTurnSeconds))
+            }
+        }
+        .font(AstralTheme.mono(10))
+        .foregroundStyle(AstralTheme.textSecondary)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 4)
+        .background(
+            Capsule(style: .continuous)
+                .fill(AstralTheme.surfaceSecondary.opacity(0.75)))
     }
 
     // MARK: Empty state
@@ -609,9 +715,25 @@ struct ChatView: View {
 
                     ZStack {
                         Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        AstralTheme.orbGreen.opacity(0.16),
+                                        AstralTheme.accent.opacity(0.04),
+                                        Color.clear,
+                                    ],
+                                    center: .center,
+                                    startRadius: 8,
+                                    endRadius: 56))
+                            .frame(width: 112, height: 112)
+
+                        Circle()
                             .fill(AstralTheme.actionFill.opacity(0.05))
                             .frame(width: 82, height: 82)
                             .liquidGlass(in: Circle(), interactive: false)
+                            .overlay(
+                                Circle()
+                                    .stroke(AstralTheme.separator.opacity(0.6), lineWidth: 0.8))
 
                         Image("AstralMark")
                             .resizable()

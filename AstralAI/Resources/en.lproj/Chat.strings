@@ -100,3 +100,15 @@
 "chat.stepsThinking.stepsCount" = "%d steps";
 "chat.stepsThinking.thinkingHeader" = "Thinking Process";
 "chat.stepsThinking.commandsHeader" = "Executed Commands & Actions";
+
+/* V9.2.0 — Voice & Human-in-the-Loop Approvals (English) */
+"voice.dictate" = "Voice input";
+"voice.stop" = "Stop listening";
+"voice.speak" = "Read aloud";
+"voice.stopSpeak" = "Stop reading";
+"voice.permissionDenied" = "Speech recognition permission is required in Settings.";
+"voice.micDenied" = "Microphone permission is required in Settings.";
+"voice.unavailable" = "Speech recognition is not available right now.";
+"approval.title" = "Approval required";
+"approval.approve" = "Approve";
+"approval.deny" = "Deny";

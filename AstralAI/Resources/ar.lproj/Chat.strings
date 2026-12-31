@@ -100,3 +100,15 @@
 "chat.stepsThinking.stepsCount" = "%d خطوات";
 "chat.stepsThinking.thinkingHeader" = "التفكير والتحليل";
 "chat.stepsThinking.commandsHeader" = "الأوامر والخطوات المنفذة";
+
+/* V9.2.0 — Voice & Human-in-the-Loop Approvals (Arabic) */
+"voice.dictate" = "إدخال صوتي";
+"voice.stop" = "إيقاف الاستماع";
+"voice.speak" = "قراءة بصوت";
+"voice.stopSpeak" = "إيقاف القراءة";
+"voice.permissionDenied" = "يلزم تفعيل إذن التعرف على الكلام من الإعدادات.";
+"voice.micDenied" = "يلزم تفعيل إذن الميكروفون من الإعدادات.";
+"voice.unavailable" = "التعرف على الكلام غير متاح حالياً.";
+"approval.title" = "مطلوب موافقتك";
+"approval.approve" = "موافقة";
+"approval.deny" = "رفض";

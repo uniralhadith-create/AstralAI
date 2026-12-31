@@ -135,12 +135,33 @@ final class BackgroundManager {
             }
             // Persist in-flight session state so a cold relaunch restores it.
             self.store?.persistAll()
+            // Run any due scheduled agent tasks.
+            await self.runDueScheduledTasks()
             // Refresh the widget pipeline (snapshot + timelines).
             self.refreshSharedStatus()
             WidgetCenter.shared.reloadAllTimelines()
             // Re-arm the next background window before finishing.
             self.scheduleRefresh()
             completion.run { task.setTaskCompleted(success: true) }
+        }
+    }
+
+    /// Evaluates due tasks in `ScheduleStore`: dispatches to the companion
+    /// `DurableCloudRuntime` if configured, otherwise queues a local session.
+    func runDueScheduledTasks() async {
+        let due = ScheduleStore.shared.dueTasks()
+        guard !due.isEmpty else { return }
+        for item in due {
+            if DurableCloudRuntime.shared.isConfigured {
+                let summary = (try? await DurableCloudRuntime.shared.dispatchTask(
+                    prompt: item.prompt,
+                    sessionID: item.id)) ?? "Dispatched to cloud runtime."
+                ScheduleStore.shared.markCompleted(item.id, summary: summary)
+            } else if let store = self.store {
+                let session = store.newSession()
+                session.send(item.prompt)
+                ScheduleStore.shared.markCompleted(item.id, summary: "Started in session \(session.title)")
+            }
         }
     }
 

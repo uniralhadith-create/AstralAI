@@ -46,6 +46,11 @@ final class ToolRegistry {
             FilePDFTool(),
             ProjectCreateTool(),
             SkillInstallTool(),
+            SkillLoadTool(),
+            MemorySaveTool(),
+            MemoryReadTool(),
+            MemoryDeleteTool(),
+            ScheduleTaskTool(),
             JavaScriptTool(),
             DataAnalysisTool(),
             ReminderTool(),
@@ -136,6 +141,22 @@ final class ToolRegistry {
         if Task.isCancelled {
             return ToolResult(content: "Error: tool \(call.name) cancelled", isError: true)
         }
+
+        let parsedArgs = call.parsedArguments
+        if ApprovalManager.shared.isEnabled,
+           let riskInfo = ApprovalManager.evaluateRisk(toolName: call.name, arguments: parsedArgs) {
+            let approved = await ApprovalManager.shared.requestApproval(
+                toolName: call.name,
+                summary: riskInfo.summary,
+                detail: riskInfo.detail,
+                risk: riskInfo.risk)
+            if !approved {
+                return ToolResult(
+                    content: "Action denied by user: \(riskInfo.summary). Do not retry this action without asking the user first.",
+                    isError: true)
+            }
+        }
+
         let context = makeContext(session: session, isSubAgent: isSubAgent)
         context.callID = call.id
 
@@ -157,7 +178,7 @@ final class ToolRegistry {
         do {
             let result = try await withThrowingTaskGroup(of: ToolResult.self) { group in
                 group.addTask {
-                    try await tool.execute(arguments: call.parsedArguments, context: context)
+                    try await tool.execute(arguments: parsedArgs, context: context)
                 }
                 group.addTask {
                     try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
