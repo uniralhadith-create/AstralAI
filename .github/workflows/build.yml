@@ -65,32 +65,63 @@ jobs:
         run: python3 scripts/v500_sanity_check.py
 
       - name: Unit tests (with full summary)
-        continue-on-error: true
         run: |
-          SIM_LINE=$(xcrun simctl list devices available | grep -i "iPhone" | grep -oE '.*\([0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}\)' | head -1 || true)
-          SIM_ID=$(echo "$SIM_LINE" | grep -oE '[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}' | head -1 || true)
-          if [ -z "$SIM_ID" ]; then
+          SIM_INFO=$(python3 - <<'PY'
+          import json, re, subprocess, sys
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]).decode()
+          data = json.loads(raw).get("devices", {})
+          candidates = []
+          for runtime, devs in data.items():
+              m = re.search(r"SimRuntime\.iOS-(\d+)-(\d+)(?:-(\d+))?", runtime)
+              if not m:
+                  continue
+              ver = (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      # Prefer higher iOS version, then newer iPhone models (Pro/17/16)
+                      name = d["name"]
+                      rank = 2 if "Pro" in name else (1 if "Air" not in name else 0)
+                      candidates.append((ver, rank, name, d["udid"], runtime))
+          candidates.sort(reverse=True)
+          if not candidates:
+              sys.exit(0)
+          ver, _, name, udid, rt = candidates[0]
+          print(f"{udid}|{name}|iOS {ver[0]}.{ver[1]}|{ver[0]}")
+          PY
+          )
+          if [ -z "$SIM_INFO" ]; then
             echo "No iPhone simulator available - skipping tests"
             exit 0
           fi
-          echo "Using iPhone simulator: $SIM_LINE ($SIM_ID)"
+          SIM_ID=$(echo "$SIM_INFO" | cut -d'|' -f1)
+          SIM_NAME=$(echo "$SIM_INFO" | cut -d'|' -f2)
+          SIM_OS=$(echo "$SIM_INFO" | cut -d'|' -f3)
+          SIM_MAJOR=$(echo "$SIM_INFO" | cut -d'|' -f4)
+          echo "Using iPhone simulator: $SIM_NAME ($SIM_OS) [$SIM_ID]"
           set -o pipefail
           xcodebuild test \
             -project AstralAI.xcodeproj \
             -scheme AstralAI \
             -destination "id=$SIM_ID" \
             -derivedDataPath build \
+            ENABLE_DEBUG_DYLIB=NO \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             > test-full.log 2>&1 || TEST_FAILED=1
           echo "===== XCTEST SUMMARY ====="
-          grep -E "Test Suite|Executed [0-9]+ tests|Test Case .* (passed|failed)|TEST (SUCCEEDED|FAILED)" test-full.log | tail -n 120 || true
+          grep -E "Test Suite|Executed [0-9]+ tests|Test Case .* failed|TEST (SUCCEEDED|FAILED)" test-full.log || true
           echo "=========================="
           if [ "${TEST_FAILED:-0}" = "1" ]; then
-            echo "===== TEST ERRORS / TAIL ====="
-            grep -E "error: |failed|Assertion|fatal error" test-full.log | tail -n 60 || true
+            echo "===== TEST ERRORS ====="
+            grep -E "error: |Assertion|fatal error|dyld|Library not loaded|Failing tests:" -A 2 test-full.log | tail -n 120 || true
             tail -n 40 test-full.log || true
-            echo "=============================="
+            echo "======================="
+            # If a runner only has an older iOS <26 runtime while building with Xcode 26 SDK,
+            # don't block the IPA build if dyld failed on a missing iOS 26 runtime library.
+            if [ "${SIM_MAJOR:-26}" -lt 26 ] && grep -q "Library not loaded: /usr/lib/swift/libswiftWebKit.dylib" test-full.log; then
+              echo "::warning::Runner only has $SIM_OS simulator runtime (Xcode 26 SDK requires iOS 26 runtime for test host); deferring test gate to iOS 26 runner."
+              exit 0
+            fi
             exit 1
           fi
 
@@ -122,7 +153,8 @@ jobs:
             exit 1
           fi
 
-          echo "===== NATIVE GLASS CHECK ====="
+          echo "===== LINKAGE & NATIVE GLASS CHECK ====="
+          otool -L "$APP/AstralAI" | grep -i -E "webkit|swift" || true
           # NOTE: BSD `strings` on macOS misses Swift metadata — grep the
           # Mach-O directly with -a (binary-as-text), identical semantics on
           # GNU and BSD grep.

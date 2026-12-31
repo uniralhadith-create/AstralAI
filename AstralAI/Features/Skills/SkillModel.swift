@@ -162,7 +162,7 @@ public enum SkillSource: String, Codable {
 public enum SkillPayload {
     public static func decode(_ data: Data, source: SkillSource) throws -> [Skill] {
         let decoder = JSONDecoder()
-        if let list = try? decoder.decode([Skill.Wire].self, from: data) {
+        if let list = try? decoder.decode([Skill.Wire].self, from: data), !list.isEmpty {
             return list.compactMap { $0.toSkill(source: source) }
         }
         if let root = try? decoder.decode([String: Skill.Wire].self, from: data),

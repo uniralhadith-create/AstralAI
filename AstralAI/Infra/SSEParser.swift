@@ -22,12 +22,13 @@ struct SSEParser {
     mutating func feed(_ text: String) -> [String] {
         buffer += text
         var payloads: [String] = []
-        while let newline = buffer.firstIndex(of: "\n") {
-            var line = String(buffer[buffer.startIndex..<newline])
-            if line.hasSuffix("\r") {
-                line.removeLast()
+        while let newline = buffer.unicodeScalars.firstIndex(of: "\n") {
+            var line = String(buffer.unicodeScalars[buffer.unicodeScalars.startIndex..<newline])
+            if line.unicodeScalars.last == "\r" {
+                line.unicodeScalars.removeLast()
             }
-            buffer.removeSubrange(buffer.startIndex...newline)
+            let nextIndex = buffer.unicodeScalars.index(after: newline)
+            buffer = String(buffer.unicodeScalars[nextIndex...])
             consume(line, into: &payloads)
         }
         return payloads

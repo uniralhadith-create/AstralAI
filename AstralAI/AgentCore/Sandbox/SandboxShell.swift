@@ -3096,7 +3096,10 @@ final class SandboxShell: ObservableObject {
             path = Self.homePath + String(path.dropFirst(1))
         }
 
-        if !path.hasPrefix("/") {
+        let isRelative = !path.hasPrefix("/")
+        let startedInHome = cwd == Self.homePath || cwd.hasPrefix(Self.homePath + "/")
+
+        if isRelative {
             path = (cwd == "/" ? "" : cwd) + "/" + path
         }
 
@@ -3112,6 +3115,12 @@ final class SandboxShell: ObservableObject {
             }
         }
         let normalized = "/" + stack.joined(separator: "/")
+
+        // Relative `..` traversal from inside the user's home sandbox must
+        // never escape above `/home/astral` (e.g. `cd ../..` or `cat ../../../../etc/passwd`).
+        if isRelative && startedInHome && normalized != Self.homePath && !normalized.hasPrefix(Self.homePath + "/") {
+            return nil
+        }
 
         if normalized == "/" {
             return supportBaseURL
@@ -3225,8 +3234,7 @@ final class SandboxShell: ObservableObject {
 
     static func capped(_ text: String, limit: Int) -> String {
         guard text.count > limit else { return text }
-        return String(text.prefix(limit))
-            + "\n… [output truncated — refine the command or write to a file]"
+        return String(text.prefix(limit)) + "\n… [output truncated]"
     }
 
     static func bodyText(from data: Data, url: URL) -> String {

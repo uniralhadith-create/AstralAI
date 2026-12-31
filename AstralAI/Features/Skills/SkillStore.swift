@@ -115,7 +115,7 @@ public final class SkillStore: ObservableObject {
         newSkill.installedAt = Date()
 
         if let index = updated.firstIndex(where: { $0.slug == newSkill.slug }) {
-            newSkill.isEnabled = updated[index].isEnabled && enabled
+            newSkill.isEnabled = enabled
             updated[index] = newSkill
         } else {
             updated.append(newSkill)
@@ -282,8 +282,16 @@ public final class SkillStore: ObservableObject {
     private func load() {
         guard let data = try? Data(contentsOf: manifestURL),
               let saved = try? JSONDecoder().decode([Skill].self, from: data) else {
-            // First launch: ship with Deep Research pre-installed.
-            commit(SkillCatalog.builtins.filter { $0.slug == "deep-research" })
+            // First launch: ship with Deep Research pre-installed & enabled.
+            let defaults = SkillCatalog.builtins
+                .filter { $0.slug == "deep-research" }
+                .map { skill -> Skill in
+                    var copy = skill
+                    copy.isEnabled = true
+                    copy.installedAt = Date()
+                    return copy
+                }
+            commit(defaults)
             return
         }
         commit(saved)

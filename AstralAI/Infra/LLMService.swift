@@ -448,7 +448,7 @@ final class LLMService: LLMProviding {
         let lowered = detail.lowercased()
 
         // The failure must explicitly be about tools or function calling.
-        let toolMarkers = ["tool", "function call", "function calling", "functions"]
+        let toolMarkers = ["tool", "function call", "function calling", "functions", "function parameter", "function schema"]
         guard toolMarkers.contains(where: { lowered.contains($0) }) else {
             return false
         }
@@ -870,25 +870,26 @@ final class LLMService: LLMProviding {
         switch message.role {
         case .system, .user:
             if message.role == .user, let images = message.images, !images.isEmpty {
-                var parts: [[String: Any]] = []
-                if !message.wireContent.isEmpty {
-                    parts.append(["type": "text", "text": message.wireContent])
-                }
+                var imageParts: [[String: Any]] = []
                 for image in images {
                     if let uri = MediaStore.dataURI(image) {
-                        parts.append([
+                        imageParts.append([
                             "type": "image_url",
                             "image_url": ["url": uri] as [String: Any],
                         ])
                     }
                 }
-                if parts.isEmpty {
-                    parts.append(["type": "text", "text": message.wireContent])
+                if !imageParts.isEmpty {
+                    var parts: [[String: Any]] = []
+                    if !message.wireContent.isEmpty {
+                        parts.append(["type": "text", "text": message.wireContent])
+                    }
+                    parts.append(contentsOf: imageParts)
+                    return [
+                        "role": "user",
+                        "content": parts,
+                    ]
                 }
-                return [
-                    "role": "user",
-                    "content": parts,
-                ]
             }
             return [
                 "role": message.role.rawValue,

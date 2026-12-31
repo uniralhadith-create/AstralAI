@@ -228,20 +228,20 @@ struct BedrockEventStreamParser {
                 break
             }
 
+            let base = buffer.startIndex
             let payloadStart = 12 + headersLength
             let payloadEnd = totalLength - 4
 
-            let headerData = buffer.subdata(in: 12..<payloadStart)
-            let payload = buffer.subdata(in: payloadStart..<max(payloadStart, payloadEnd))
+            let headerData = Data(buffer[(base + 12)..<(base + payloadStart)])
+            let payload = Data(buffer[(base + payloadStart)..<(base + max(payloadStart, payloadEnd))])
 
             if let headers = Self.parseHeaders(headerData) {
                 frames.append(Frame(headers: headers, payload: payload))
             }
 
-            // Advance past this frame (skip CRC verification — payload and
-            // headers are already validated structurally; verification adds
-            // fragility without security benefit over TLS).
-            buffer.removeFirst(totalLength)
+            // Advance past this frame and reset startIndex to 0 so subsequent
+            // slices remain bounds-safe and consumed bytes are released.
+            buffer = Data(buffer.dropFirst(totalLength))
         }
 
         return frames
