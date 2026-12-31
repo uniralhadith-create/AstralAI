@@ -237,29 +237,29 @@ public final class DurableCloudRuntime: ObservableObject {
 
     private init() {
         self.endpointURL = UserDefaults.standard.string(forKey: Self.urlKey) ?? ""
-        self.hasToken = !(KeychainStore.read(account: Self.tokenAccount)?.isEmpty ?? true)
+        self.hasToken = !((try? KeychainStore.get(account: Self.tokenAccount))?.isEmpty ?? true)
     }
 
     public func saveToken(_ token: String) {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            KeychainStore.delete(account: Self.tokenAccount)
+            try? KeychainStore.delete(account: Self.tokenAccount)
             hasToken = false
         } else {
-            KeychainStore.save(trimmed, account: Self.tokenAccount)
+            try? KeychainStore.save(trimmed, account: Self.tokenAccount)
             hasToken = true
         }
     }
 
     public func currentToken() -> String? {
-        KeychainStore.read(account: Self.tokenAccount)
+        try? KeychainStore.get(account: Self.tokenAccount)
     }
 
     /// Triggers a durable cloud run on the configured `eve` / companion endpoint.
     public func dispatchTask(prompt: String, sessionID: UUID) async throws -> String {
         let raw = endpointURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: raw) else {
-            throw LLMError.invalidURL
+            throw LLMError.invalidURL(raw)
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
