@@ -1,0 +1,17 @@
+{
+  "name": "astral-cloud-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "24/7 Durable Cloud Runtime companion for Astral AI iOS powered by Amazon Bedrock Mantle on Vercel.",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vercel/node": "^5.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
